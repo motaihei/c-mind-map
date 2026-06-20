@@ -118,10 +118,13 @@ type DetailPanelId = "property" | "files" | "children";
 type DetailPanelCollapsedState = Record<DetailPanelId, boolean>;
 
 type NeonSettings = {
+  nodeBorderColor: string;
+  selectedNodeBorderColor: string;
   edgeColor: string;
   edgeBrightness: number;
   edgeOpacity: number;
   selectionFlowColor: string;
+  selectionGlowColor: string;
   selectionFlowBrightness: number;
   selectionFlowOpacity: number;
   incompleteOrbitColor: string;
@@ -135,8 +138,11 @@ type NeonSettings = {
 };
 
 type NeonColorSettingKey =
+  | "nodeBorderColor"
+  | "selectedNodeBorderColor"
   | "edgeColor"
   | "selectionFlowColor"
+  | "selectionGlowColor"
   | "incompleteOrbitColor"
   | "completedOrbitColor";
 
@@ -379,10 +385,13 @@ const themeStorageKey = "c-mind-map:theme:v1";
 const neonSettingsStorageKey = "c-mind-map:neon-settings:v1";
 const stateServerUrl = "http://127.0.0.1:5174";
 const defaultNeonSettings: NeonSettings = {
+  nodeBorderColor: "#28efff",
+  selectedNodeBorderColor: "#7ef7ff",
   edgeColor: "#28efff",
   edgeBrightness: 1,
   edgeOpacity: 1,
   selectionFlowColor: "#e6ffff",
+  selectionGlowColor: "#ff4fd8",
   selectionFlowBrightness: 1,
   selectionFlowOpacity: 1,
   incompleteOrbitColor: "#ff1852",
@@ -397,6 +406,7 @@ const defaultNeonSettings: NeonSettings = {
 
 const neonColorPresets: NeonColorPreset[] = [
   { name: "シアン", color: "#28efff" },
+  { name: "ライトシアン", color: "#7ef7ff" },
   { name: "エレクトリックブルー", color: "#2f7dff" },
   { name: "バイオレット", color: "#8f5bff" },
   { name: "マゼンタ", color: "#ff4fd8" },
@@ -693,12 +703,21 @@ function normalizeNeonSettings(value: unknown): NeonSettings {
 
   const candidate = value as Partial<NeonSettings>;
   return {
+    nodeBorderColor: isHexColor(candidate.nodeBorderColor)
+      ? candidate.nodeBorderColor
+      : defaultNeonSettings.nodeBorderColor,
+    selectedNodeBorderColor: isHexColor(candidate.selectedNodeBorderColor)
+      ? candidate.selectedNodeBorderColor
+      : defaultNeonSettings.selectedNodeBorderColor,
     edgeColor: isHexColor(candidate.edgeColor) ? candidate.edgeColor : defaultNeonSettings.edgeColor,
     edgeBrightness: normalizeRangeValue(candidate.edgeBrightness, defaultNeonSettings.edgeBrightness, 0.5, 1.5),
     edgeOpacity: normalizeRangeValue(candidate.edgeOpacity, defaultNeonSettings.edgeOpacity, 0.35, 1),
     selectionFlowColor: isHexColor(candidate.selectionFlowColor)
       ? candidate.selectionFlowColor
       : defaultNeonSettings.selectionFlowColor,
+    selectionGlowColor: isHexColor(candidate.selectionGlowColor)
+      ? candidate.selectionGlowColor
+      : defaultNeonSettings.selectionGlowColor,
     selectionFlowBrightness: normalizeRangeValue(
       candidate.selectionFlowBrightness,
       defaultNeonSettings.selectionFlowBrightness,
@@ -1275,6 +1294,12 @@ export function App() {
       }
     };
 
+    setRgbProperty("--neon-node-border-rgb", neonSettings.nodeBorderColor, defaultNeonSettings.nodeBorderColor);
+    setRgbProperty(
+      "--neon-selected-node-border-rgb",
+      neonSettings.selectedNodeBorderColor,
+      defaultNeonSettings.selectedNodeBorderColor,
+    );
     setRgbProperty("--neon-edge-rgb", neonSettings.edgeColor, defaultNeonSettings.edgeColor);
     setNumberProperty("--neon-edge-brightness", neonSettings.edgeBrightness, defaultNeonSettings.edgeBrightness);
     setNumberProperty("--neon-edge-opacity", neonSettings.edgeOpacity, defaultNeonSettings.edgeOpacity);
@@ -1282,6 +1307,11 @@ export function App() {
       "--neon-selection-edge-flow-rgb",
       neonSettings.selectionFlowColor,
       defaultNeonSettings.selectionFlowColor,
+    );
+    setRgbProperty(
+      "--neon-selection-edge-glow-rgb",
+      neonSettings.selectionGlowColor,
+      defaultNeonSettings.selectionGlowColor,
     );
     setNumberProperty(
       "--neon-selection-edge-flow-brightness",
@@ -3375,6 +3405,15 @@ export function App() {
             {!isNeonSettingsCollapsed && (
               <div className="neon-settings-grid panel-body">
                 <div className="neon-setting-group">
+                  <span className="neon-setting-title">ノード枠</span>
+                  {renderNeonColorSetting("通常ノード枠", "nodeBorderColor", "neon-node-border-color")}
+                  {renderNeonColorSetting(
+                    "選択ノード枠",
+                    "selectedNodeBorderColor",
+                    "neon-selected-node-border-color",
+                  )}
+                </div>
+                <div className="neon-setting-group">
                   <span className="neon-setting-title">ノード間ライン</span>
                   {renderNeonColorSetting("ノード間ライン", "edgeColor", "neon-edge-color")}
                   <label>
@@ -3405,6 +3444,7 @@ export function App() {
                 <div className="neon-setting-group">
                   <span className="neon-setting-title">選択線フロー</span>
                   {renderNeonColorSetting("選択線フロー", "selectionFlowColor", "neon-selection-flow-color")}
+                  {renderNeonColorSetting("選択線グロー", "selectionGlowColor", "neon-selection-glow-color")}
                   <label>
                     <span>明 {formatNeonPercent(neonSettings.selectionFlowBrightness)}</span>
                     <input

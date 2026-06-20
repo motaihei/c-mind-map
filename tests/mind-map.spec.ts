@@ -833,7 +833,10 @@ test("ネオン設定でライン色を変更し保存復元とリセットが�
       };
 
       return {
+        nodeBorder: strokeOf(".map-node:not(.selected) .node-shape"),
+        selectedNodeBorder: strokeOf('[data-node-id="research"].selected .node-shape'),
         edge: strokeOf(".edges path"),
+        glow: strokeOf(".neon-selection-edge-glow"),
         flow: strokeOf(".neon-selection-edge-flow"),
         incompleteRunner: strokeOf('[data-node-id="research"] .neon-selection-runner'),
         completedRunner: strokeOf('[data-node-id="research"] .neon-selection-runner'),
@@ -854,7 +857,10 @@ test("ネオン設定でライン色を変更し保存復元とリセットが�
       };
 
       return {
+        nodeBorder: styleOf(".map-node:not(.selected) .node-shape"),
+        selectedNodeBorder: styleOf('[data-node-id="research"].selected .node-shape'),
         edge: styleOf(".edges path"),
+        glow: styleOf(".neon-selection-edge-glow"),
         flow: styleOf(".neon-selection-edge-flow"),
         incompleteRunner: styleOf('[data-node-id="research"] .neon-selection-runner'),
         completedRunner: styleOf('[data-node-id="research"] .neon-selection-runner'),
@@ -889,11 +895,16 @@ test("ネオン設定でライン色を変更し保存復元とリセットが�
   await expect(page.getByTestId("toggle-neon-settings-panel")).toHaveAttribute("aria-expanded", "false");
   await page.getByTestId("toggle-neon-settings-panel").click();
   await expect(page.getByTestId("toggle-neon-settings-panel")).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByTestId("neon-node-border-color")).toHaveValue("#28efff");
+  await expect(page.getByTestId("neon-selected-node-border-color")).toHaveValue("#7ef7ff");
   await expect(page.getByTestId("neon-edge-color")).toHaveValue("#00aaee");
   await expect(page.getByTestId("neon-selection-flow-color")).toHaveValue("#ee00aa");
+  await expect(page.getByTestId("neon-selection-glow-color")).toHaveValue("#ff4fd8");
   await expect(page.getByTestId("neon-incomplete-orbit-color")).toHaveValue("#aaee00");
   await expect(page.getByTestId("neon-completed-orbit-color")).toHaveValue("#ffeeaa");
-  await expect(page.locator('[data-testid^="neon-color-preset-"]')).toHaveCount(44);
+  await expect(page.locator('[data-testid^="neon-color-preset-"]')).toHaveCount(84);
+  await expect(page.getByTestId("neon-color-preset-nodeBorderColor-28efff")).toHaveAttribute("aria-label", "通常ノード枠をシアンに変更");
+  await expect(page.getByTestId("neon-color-preset-selectedNodeBorderColor-7ef7ff")).toHaveAttribute("aria-label", "選択ノード枠をライトシアンに変更");
   await expect(page.getByTestId("neon-color-preset-edgeColor-28efff")).toHaveAttribute("aria-label", "ノード間ラインをシアンに変更");
   await expect(page.getByTestId("neon-color-preset-edgeColor-28efff")).toHaveAttribute("title", "ノード間ラインをシアンに変更");
   await expect(page.getByTestId("neon-edge-brightness")).toHaveValue("1");
@@ -935,19 +946,34 @@ test("ネオン設定でライン色を変更し保存復元とリセットが�
   await expect(page.locator('[data-node-id="research"] .neon-selection-runner')).toHaveCount(3);
 
   const defaultStrokes = await readStrokes();
+  expect(defaultStrokes.nodeBorder).toContain("40, 239, 255");
+  expect(defaultStrokes.selectedNodeBorder).toContain("126, 247, 255");
   expect(defaultStrokes.edge).toContain("0, 170, 238");
+  expect(defaultStrokes.glow).toContain("255, 79, 216");
   expect(defaultStrokes.flow).toContain("238, 0, 170");
   expect(defaultStrokes.incompleteRunner).toContain("170, 238, 0");
   await page.getByTestId("reset-neon-settings").click();
+  await expect(page.getByTestId("neon-node-border-color")).toHaveValue("#28efff");
+  await expect(page.getByTestId("neon-selected-node-border-color")).toHaveValue("#7ef7ff");
   await expect(page.getByTestId("neon-edge-color")).toHaveValue("#28efff");
+  await expect(page.getByTestId("neon-selection-glow-color")).toHaveValue("#ff4fd8");
   await expect.poll(() => page.evaluate(() => window.localStorage.getItem("c-mind-map:neon-settings:v1"))).toBeNull();
 
   const resetDefaultStrokes = await readStrokes();
+  expect(resetDefaultStrokes.nodeBorder).toContain("40, 239, 255");
+  expect(resetDefaultStrokes.selectedNodeBorder).toContain("126, 247, 255");
   expect(resetDefaultStrokes.edge).toContain("40, 239, 255");
+  expect(resetDefaultStrokes.glow).toContain("255, 79, 216");
   expect(resetDefaultStrokes.flow).toContain("230, 255, 255");
   expect(resetDefaultStrokes.incompleteRunner).toContain("255, 24, 82");
   const defaultEffectStyles = await readNeonEffectStyles();
 
+  await page.getByTestId("neon-color-preset-nodeBorderColor-66ffd1").click();
+  await expect(page.getByTestId("neon-node-border-color")).toHaveValue("#66ffd1");
+  await expect(page.getByTestId("neon-color-preset-nodeBorderColor-66ffd1")).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("neon-color-preset-selectedNodeBorderColor-ffd35a").click();
+  await expect(page.getByTestId("neon-selected-node-border-color")).toHaveValue("#ffd35a");
+  await expect(page.getByTestId("neon-color-preset-selectedNodeBorderColor-ffd35a")).toHaveAttribute("aria-pressed", "true");
   await page.getByTestId("neon-color-preset-edgeColor-a6ff4d").click();
   await expect(page.getByTestId("neon-edge-color")).toHaveValue("#a6ff4d");
   await expect(page.getByTestId("neon-color-preset-edgeColor-a6ff4d")).toHaveAttribute("aria-pressed", "true");
@@ -955,6 +981,8 @@ test("ネオン設定でライン色を変更し保存復元とリセットが�
   await setRange("neon-edge-opacity", "0.55");
   await page.getByTestId("neon-color-preset-selectionFlowColor-2f7dff").click();
   await expect(page.getByTestId("neon-selection-flow-color")).toHaveValue("#2f7dff");
+  await page.getByTestId("neon-color-preset-selectionGlowColor-8f5bff").click();
+  await expect(page.getByTestId("neon-selection-glow-color")).toHaveValue("#8f5bff");
   await setRange("neon-selection-flow-brightness", "1.25");
   await setRange("neon-selection-flow-opacity", "0.65");
   await page.getByTestId("neon-color-preset-incompleteOrbitColor-ff7a1a").click();
@@ -964,8 +992,11 @@ test("ネオン設定でライン色を変更し保存復元とリセットが�
   await setRange("neon-incomplete-orbit-speed", "1.8");
 
   const changedIncompleteStrokes = await readStrokes();
+  expect(changedIncompleteStrokes.nodeBorder).toContain("102, 255, 209");
+  expect(changedIncompleteStrokes.selectedNodeBorder).toContain("255, 211, 90");
   expect(changedIncompleteStrokes.edge).toContain("166, 255, 77");
   expect(changedIncompleteStrokes.edge).toContain("0.396");
+  expect(changedIncompleteStrokes.glow).toContain("143, 91, 255");
   expect(changedIncompleteStrokes.flow).toContain("47, 125, 255");
   expect(changedIncompleteStrokes.flow).toContain("0.624");
   expect(changedIncompleteStrokes.incompleteRunner).toContain("255, 122, 26");
@@ -1010,10 +1041,13 @@ test("ネオン設定でライン色を変更し保存復元とリセットが�
       page.evaluate(() => JSON.parse(window.localStorage.getItem("c-mind-map:neon-settings:v1") ?? "{}")),
     )
     .toEqual({
+      nodeBorderColor: "#66ffd1",
+      selectedNodeBorderColor: "#ffd35a",
       edgeColor: "#a6ff4d",
       edgeBrightness: 1.35,
       edgeOpacity: 0.55,
       selectionFlowColor: "#2f7dff",
+      selectionGlowColor: "#8f5bff",
       selectionFlowBrightness: 1.25,
       selectionFlowOpacity: 0.65,
       incompleteOrbitColor: "#ff7a1a",
@@ -1030,8 +1064,11 @@ test("ネオン設定でライン色を変更し保存復元とリセットが�
   await page.reload();
   await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "neon");
   await page.getByTestId("toggle-neon-settings-panel").click();
+  await expect(page.getByTestId("neon-node-border-color")).toHaveValue("#66ffd1");
+  await expect(page.getByTestId("neon-selected-node-border-color")).toHaveValue("#ffd35a");
   await expect(page.getByTestId("neon-edge-color")).toHaveValue("#a6ff4d");
   await expect(page.getByTestId("neon-selection-flow-color")).toHaveValue("#2f7dff");
+  await expect(page.getByTestId("neon-selection-glow-color")).toHaveValue("#8f5bff");
   await expect(page.getByTestId("neon-incomplete-orbit-color")).toHaveValue("#ff7a1a");
   await expect(page.getByTestId("neon-completed-orbit-color")).toHaveValue("#8f5bff");
   await expect(page.getByTestId("neon-edge-brightness")).toHaveValue("1.35");
@@ -1047,16 +1084,22 @@ test("ネオン設定でライン色を変更し保存復元とリセットが�
   await expect(page.locator('[data-node-id="research"]')).toHaveClass(/completed/);
 
   const restoredStrokes = await readStrokes();
+  expect(restoredStrokes.nodeBorder).toContain("102, 255, 209");
+  expect(restoredStrokes.selectedNodeBorder).toContain("255, 211, 90");
   expect(restoredStrokes.edge).toContain("166, 255, 77");
   expect(restoredStrokes.edge).toContain("0.396");
+  expect(restoredStrokes.glow).toContain("143, 91, 255");
   expect(restoredStrokes.flow).toContain("47, 125, 255");
   expect(restoredStrokes.completedRunner).toContain("143, 91, 255");
   const restoredEffectStyles = await readNeonEffectStyles();
   expect(restoredEffectStyles.completedRunner.filter).not.toBe(defaultCompletedEffectStyles.completedRunner.filter);
 
   await page.getByTestId("reset-neon-settings").click();
+  await expect(page.getByTestId("neon-node-border-color")).toHaveValue("#28efff");
+  await expect(page.getByTestId("neon-selected-node-border-color")).toHaveValue("#7ef7ff");
   await expect(page.getByTestId("neon-edge-color")).toHaveValue("#28efff");
   await expect(page.getByTestId("neon-selection-flow-color")).toHaveValue("#e6ffff");
+  await expect(page.getByTestId("neon-selection-glow-color")).toHaveValue("#ff4fd8");
   await expect(page.getByTestId("neon-incomplete-orbit-color")).toHaveValue("#ff1852");
   await expect(page.getByTestId("neon-completed-orbit-color")).toHaveValue("#e6ffff");
   await expect(page.getByTestId("neon-edge-brightness")).toHaveValue("1");
@@ -1072,10 +1115,16 @@ test("ネオン設定でライン色を変更し保存復元とリセットが�
   await expect.poll(() => page.evaluate(() => window.localStorage.getItem("c-mind-map:neon-settings:v1"))).toBeNull();
 
   const resetStrokes = await readStrokes();
+  expect(resetStrokes.nodeBorder).toContain("40, 239, 255");
+  expect(resetStrokes.selectedNodeBorder).toContain("126, 247, 255");
   expect(resetStrokes.edge).toContain("40, 239, 255");
+  expect(resetStrokes.glow).toContain("255, 79, 216");
   expect(resetStrokes.flow).toContain("230, 255, 255");
   expect(resetStrokes.completedRunner).toContain("230, 255, 255");
+  expect(resetStrokes.nodeBorder).not.toBe(restoredStrokes.nodeBorder);
+  expect(resetStrokes.selectedNodeBorder).not.toBe(restoredStrokes.selectedNodeBorder);
   expect(resetStrokes.edge).not.toBe(restoredStrokes.edge);
+  expect(resetStrokes.glow).not.toBe(restoredStrokes.glow);
   expect(resetStrokes.flow).not.toBe(restoredStrokes.flow);
   expect(resetStrokes.completedRunner).not.toBe(restoredStrokes.completedRunner);
 });

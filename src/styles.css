@@ -2319,9 +2319,10 @@ th {
 }
 
 .app-shell.theme-neon .neon-selection-edge-glow {
-  stroke: rgba(255, 79, 216, 0.34);
+  stroke: rgb(var(--neon-selection-edge-glow-rgb, 255 79 216) / 0.34);
   stroke-width: 6.4;
-  filter: drop-shadow(0 0 7px rgba(255, 79, 216, 0.58)) drop-shadow(0 0 10px rgba(40, 239, 255, 0.48));
+  filter: drop-shadow(0 0 7px rgb(var(--neon-selection-edge-glow-rgb, 255 79 216) / 0.58))
+    drop-shadow(0 0 10px rgb(var(--neon-edge-rgb, 40 239 255) / 0.48));
   opacity: 0.86;
 }
 
@@ -2330,8 +2331,9 @@ th {
   stroke-width: 2.2;
   stroke-dasharray: 18 82;
   stroke-dashoffset: 0;
-  filter: brightness(var(--neon-selection-edge-flow-brightness, 1)) drop-shadow(0 0 4px rgba(40, 239, 255, 0.86))
-    drop-shadow(0 0 6px rgba(255, 79, 216, 0.46));
+  filter: brightness(var(--neon-selection-edge-flow-brightness, 1))
+    drop-shadow(0 0 4px rgb(var(--neon-edge-rgb, 40 239 255) / 0.86))
+    drop-shadow(0 0 6px rgb(var(--neon-selection-edge-glow-rgb, 255 79 216) / 0.46));
   opacity: calc(0.95 * var(--neon-selection-edge-flow-opacity, 1));
 }
 
@@ -2485,8 +2487,8 @@ th {
 .app-shell.theme-neon .map-node .node-shape,
 .app-shell.theme-neon .mind-map.radial .map-node .node-shape {
   fill: var(--neon-node);
-  stroke: var(--neon-cyan);
-  filter: drop-shadow(0 0 7px rgba(40, 239, 255, 0.42));
+  stroke: rgb(var(--neon-node-border-rgb, 40 239 255));
+  filter: drop-shadow(0 0 7px rgb(var(--neon-node-border-rgb, 40 239 255) / 0.42));
   stroke-width: 1.5;
 }
 
@@ -2497,8 +2499,8 @@ th {
 .app-shell.theme-neon .map-node.selected .node-shape,
 .app-shell.theme-neon .mind-map.radial .map-node.selected .node-shape {
   fill: var(--neon-node-selected);
-  stroke: #7ef7ff;
-  filter: drop-shadow(0 0 10px rgba(40, 239, 255, 0.82));
+  stroke: rgb(var(--neon-selected-node-border-rgb, 126 247 255));
+  filter: drop-shadow(0 0 10px rgb(var(--neon-selected-node-border-rgb, 126 247 255) / 0.82));
   stroke-width: 2.4;
 }
 
@@ -2529,8 +2531,8 @@ th {
 .app-shell.theme-neon .map-node.completed.selected .node-shape,
 .app-shell.theme-neon .mind-map.radial .map-node.completed.selected .node-shape {
   fill: var(--neon-node-selected);
-  stroke: #7ef7ff;
-  filter: drop-shadow(0 0 10px rgba(40, 239, 255, 0.82));
+  stroke: rgb(var(--neon-selected-node-border-rgb, 126 247 255));
+  filter: drop-shadow(0 0 10px rgb(var(--neon-selected-node-border-rgb, 126 247 255) / 0.82));
   stroke-width: 2.4;
 }
 
