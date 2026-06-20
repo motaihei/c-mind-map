@@ -24,6 +24,10 @@ async function waitForStateSaved(page: import("@playwright/test").Page) {
   await expect(page.getByTestId("status-bar")).toContainText(/DB: (saved|synced)/);
 }
 
+async function waitForStateStoreReady(page: import("@playwright/test").Page) {
+  await expect(page.getByTestId("status-bar")).toContainText(/DB: (connected|saved|synced|local fallback)/);
+}
+
 async function waitForSharedState(
   page: import("@playwright/test").Page,
   predicate: (state: any) => boolean,
@@ -2538,6 +2542,156 @@ test("パネル境界をドラッグして横幅を調整できる", async ({ pa
   expect(canvasAfter!.width).toBeGreaterThan(canvasBefore!.width + 45);
   expect(propertyAfter!.x).toBeGreaterThan(propertyBefore!.x + 45);
   expect(propertyAfter!.width).toBeLessThan(propertyBefore!.width - 45);
+});
+
+test("ワークベンチの主要パネルは個別に非表示と再表示ができる", async ({ page }) => {
+  await waitForStateStoreReady(page);
+
+  const canvasBefore = await page.getByTestId("canvas-frame").boundingBox();
+  expect(canvasBefore).not.toBeNull();
+
+  await page.getByTestId("toggle-outline-pane").click();
+  await page.getByTestId("toggle-property-pane").click();
+  await page.getByTestId("toggle-notes-pane").click();
+
+  await expect(page.getByTestId("outline-pane")).toHaveCount(0);
+  await expect(page.getByTestId("property-pane")).toHaveCount(0);
+  await expect(page.getByTestId("node-notes-panel")).toHaveCount(0);
+  await expect(page.getByTestId("resize-outline-property")).toHaveCount(0);
+  await expect(page.getByTestId("resize-property-canvas")).toHaveCount(0);
+  await expect(page.getByTestId("resize-canvas-notes")).toHaveCount(0);
+  await expect(page.getByTestId("toggle-outline-pane")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByTestId("toggle-property-pane")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByTestId("toggle-notes-pane")).toHaveAttribute("aria-pressed", "false");
+
+  const canvasAfter = await page.getByTestId("canvas-frame").boundingBox();
+  expect(canvasAfter).not.toBeNull();
+  expect(canvasAfter!.width).toBeGreaterThan(canvasBefore!.width + 200);
+  await waitForSharedState(
+    page,
+    (state) =>
+      state.workbenchPanelVisibility.outline === false &&
+      state.workbenchPanelVisibility.canvas === true &&
+      state.workbenchPanelVisibility.property === false &&
+      state.workbenchPanelVisibility.notes === false,
+  );
+
+  await page.reload();
+  await waitForStateStoreReady(page);
+
+  await expect(page.getByTestId("toggle-outline-pane")).toBeVisible();
+  await expect(page.getByTestId("toggle-outline-pane")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByTestId("toggle-property-pane")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByTestId("toggle-notes-pane")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByTestId("outline-pane")).toHaveCount(0);
+  await expect(page.getByTestId("property-pane")).toHaveCount(0);
+  await expect(page.getByTestId("node-notes-panel")).toHaveCount(0);
+  await expect(page.getByTestId("mind-map")).toBeVisible();
+
+  await page.getByTestId("toggle-outline-pane").click();
+  await page.getByTestId("toggle-property-pane").click();
+  await page.getByTestId("toggle-notes-pane").click();
+
+  await expect(page.getByTestId("outline-pane")).toBeVisible();
+  await expect(page.getByTestId("property-pane")).toBeVisible();
+  await expect(page.getByTestId("node-notes-panel")).toBeVisible();
+  await expect(page.getByTestId("resize-outline-property")).toBeVisible();
+  await expect(page.getByTestId("resize-property-canvas")).toBeVisible();
+  await expect(page.getByTestId("resize-canvas-notes")).toBeVisible();
+
+  await page.getByTestId("toggle-canvas-pane").click();
+  await expect(page.getByTestId("canvas-frame")).toHaveCount(0);
+  await expect(page.getByTestId("toggle-canvas-pane")).toBeVisible();
+  await expect(page.getByTestId("toggle-canvas-pane")).toHaveAttribute("aria-pressed", "false");
+
+  await page.getByTestId("toggle-canvas-pane").click();
+  await expect(page.getByTestId("canvas-frame")).toBeVisible();
+  await waitForSharedState(
+    page,
+    (state) =>
+      state.workbenchPanelVisibility.outline === true &&
+      state.workbenchPanelVisibility.canvas === true &&
+      state.workbenchPanelVisibility.property === true &&
+      state.workbenchPanelVisibility.notes === true,
+  );
+});
+
+test("中間パネルを非表示にしても残った隣接パネル間をリサイズできる", async ({ page }) => {
+  await waitForStateStoreReady(page);
+
+  await page.getByTestId("toggle-property-pane").click();
+
+  const canvasBefore = await page.getByTestId("canvas-frame").boundingBox();
+  const notesBefore = await page.getByTestId("node-notes-panel").boundingBox();
+  const canvasNotesHandle = await page.getByTestId("resize-canvas-notes").boundingBox();
+
+  expect(canvasBefore).not.toBeNull();
+  expect(notesBefore).not.toBeNull();
+  expect(canvasNotesHandle).not.toBeNull();
+  await expect(page.getByTestId("property-pane")).toHaveCount(0);
+  await expect(page.getByTestId("resize-property-canvas")).toHaveCount(0);
+
+  await page.mouse.move(
+    canvasNotesHandle!.x + canvasNotesHandle!.width / 2,
+    canvasNotesHandle!.y + canvasNotesHandle!.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    canvasNotesHandle!.x + canvasNotesHandle!.width / 2 + 70,
+    canvasNotesHandle!.y + canvasNotesHandle!.height / 2,
+  );
+  await page.mouse.up();
+
+  const canvasAfter = await page.getByTestId("canvas-frame").boundingBox();
+  const notesAfter = await page.getByTestId("node-notes-panel").boundingBox();
+
+  expect(canvasAfter).not.toBeNull();
+  expect(notesAfter).not.toBeNull();
+  expect(canvasAfter!.width).toBeGreaterThan(canvasBefore!.width + 45);
+  expect(notesAfter!.width).toBeLessThan(notesBefore!.width - 45);
+
+  await page.getByTestId("toggle-property-pane").click();
+  await page.getByTestId("toggle-canvas-pane").click();
+
+  const outlineBefore = await page.getByTestId("outline-pane").boundingBox();
+  const propertyBefore = await page.getByTestId("property-pane").boundingBox();
+  const outlinePropertyHandle = await page.getByTestId("resize-outline-property").boundingBox();
+
+  expect(outlineBefore).not.toBeNull();
+  expect(propertyBefore).not.toBeNull();
+  expect(outlinePropertyHandle).not.toBeNull();
+  await expect(page.getByTestId("canvas-frame")).toHaveCount(0);
+  await expect(page.getByTestId("resize-property-canvas")).toHaveCount(0);
+
+  await page.mouse.move(
+    outlinePropertyHandle!.x + outlinePropertyHandle!.width / 2,
+    outlinePropertyHandle!.y + outlinePropertyHandle!.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    outlinePropertyHandle!.x + outlinePropertyHandle!.width / 2 + 60,
+    outlinePropertyHandle!.y + outlinePropertyHandle!.height / 2,
+  );
+  await page.mouse.up();
+
+  const outlineAfter = await page.getByTestId("outline-pane").boundingBox();
+  const propertyAfter = await page.getByTestId("property-pane").boundingBox();
+
+  expect(outlineAfter).not.toBeNull();
+  expect(propertyAfter).not.toBeNull();
+  expect(outlineAfter!.width).toBeGreaterThan(outlineBefore!.width + 35);
+  expect(propertyAfter!.width).toBeLessThan(propertyBefore!.width - 35);
+
+  await page.getByTestId("toggle-canvas-pane").click();
+  await expect(page.getByTestId("canvas-frame")).toBeVisible();
+  await waitForSharedState(
+    page,
+    (state) =>
+      state.workbenchPanelVisibility.outline === true &&
+      state.workbenchPanelVisibility.canvas === true &&
+      state.workbenchPanelVisibility.property === true &&
+      state.workbenchPanelVisibility.notes === true,
+  );
 });
 
 test("ネオンモードのベースグリッドは拡張したキャンバス全体を一層で覆う", async ({ page }) => {

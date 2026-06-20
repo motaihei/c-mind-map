@@ -114,7 +114,22 @@ type WorkbenchWidths = {
   notes: number;
 };
 
-type ResizeHandle = "outline-property" | "property-canvas" | "canvas-notes";
+type WorkbenchPanelId = keyof WorkbenchWidths;
+
+type WorkbenchPanelVisibility = Record<WorkbenchPanelId, boolean>;
+
+type ResizeHandle = {
+  left: WorkbenchPanelId;
+  right: WorkbenchPanelId;
+};
+
+const workbenchPanelOrder: WorkbenchPanelId[] = ["outline", "canvas", "property", "notes"];
+const workbenchPanelGridColumns: Record<WorkbenchPanelId, number> = {
+  outline: 1,
+  canvas: 2,
+  property: 3,
+  notes: 4,
+};
 
 type DetailPanelId = "property" | "files" | "children";
 
@@ -216,6 +231,7 @@ type PersistedAppState = {
   collapsedNodeIds: string[];
   canvasView: CanvasView;
   workbenchWidths: WorkbenchWidths;
+  workbenchPanelVisibility: WorkbenchPanelVisibility;
   detailPanelCollapsed: DetailPanelCollapsedState;
 };
 
@@ -534,6 +550,12 @@ function defaultAppState(): PersistedAppState {
       canvas: 420,
       notes: 320,
     },
+    workbenchPanelVisibility: {
+      outline: true,
+      property: true,
+      canvas: true,
+      notes: true,
+    },
     detailPanelCollapsed: defaultDetailPanelCollapsed,
   };
 }
@@ -573,6 +595,21 @@ function normalizeWorkbenchWidths(value: unknown, fallback: WorkbenchWidths): Wo
   };
 }
 
+function normalizeWorkbenchPanelVisibility(value: unknown): WorkbenchPanelVisibility {
+  const fallback = defaultAppState().workbenchPanelVisibility;
+  if (!value || typeof value !== "object") {
+    return fallback;
+  }
+
+  const candidate = value as Partial<WorkbenchPanelVisibility>;
+  return {
+    outline: typeof candidate.outline === "boolean" ? candidate.outline : fallback.outline,
+    property: typeof candidate.property === "boolean" ? candidate.property : fallback.property,
+    canvas: typeof candidate.canvas === "boolean" ? candidate.canvas : fallback.canvas,
+    notes: typeof candidate.notes === "boolean" ? candidate.notes : fallback.notes,
+  };
+}
+
 function normalizeDetailPanelCollapsed(value: unknown): DetailPanelCollapsedState {
   if (!value || typeof value !== "object") {
     return defaultDetailPanelCollapsed;
@@ -584,6 +621,45 @@ function normalizeDetailPanelCollapsed(value: unknown): DetailPanelCollapsedStat
     files: Boolean(candidate.files),
     children: Boolean(candidate.children),
   };
+}
+
+function workbenchPanelLabel(panelId: WorkbenchPanelId) {
+  if (panelId === "outline") {
+    return "アウトライン";
+  }
+  if (panelId === "canvas") {
+    return "キャンバス";
+  }
+  if (panelId === "property") {
+    return "プロパティ";
+  }
+  return "追加情報・備考";
+}
+
+function resizeHandleTestId(handle: ResizeHandle) {
+  if (handle.left === "outline" && handle.right === "canvas") {
+    return "resize-outline-property";
+  }
+  if (handle.left === "canvas" && handle.right === "property") {
+    return "resize-property-canvas";
+  }
+  if (handle.left === "property" && handle.right === "notes") {
+    return "resize-canvas-notes";
+  }
+  return `resize-${handle.left}-${handle.right}`;
+}
+
+function resizeHandleClassName(handle: ResizeHandle) {
+  if (handle.left === "outline" && handle.right === "canvas") {
+    return "outline-property";
+  }
+  if (handle.left === "canvas" && handle.right === "property") {
+    return "property-canvas";
+  }
+  if (handle.left === "property" && handle.right === "notes") {
+    return "canvas-notes";
+  }
+  return "dynamic";
 }
 
 function normalizePersistedState(value: unknown): PersistedAppState {
@@ -612,6 +688,7 @@ function normalizePersistedState(value: unknown): PersistedAppState {
       : fallback.collapsedNodeIds,
     canvasView: normalizeCanvasView(candidate.canvasView, fallback.canvasView),
     workbenchWidths: normalizeWorkbenchWidths(candidate.workbenchWidths, fallback.workbenchWidths),
+    workbenchPanelVisibility: normalizeWorkbenchPanelVisibility(candidate.workbenchPanelVisibility),
     detailPanelCollapsed: normalizeDetailPanelCollapsed(candidate.detailPanelCollapsed),
   };
 }
@@ -1201,6 +1278,9 @@ export function App() {
   const [fileStatus, setFileStatus] = useState("File: idle");
   const [dbStatus, setDbStatus] = useState("DB: connecting");
   const [workbenchWidths, setWorkbenchWidths] = useState<WorkbenchWidths>(initialState.workbenchWidths);
+  const [workbenchPanelVisibility, setWorkbenchPanelVisibility] = useState<WorkbenchPanelVisibility>(
+    initialState.workbenchPanelVisibility,
+  );
   const [tableNameColumnWidth, setTableNameColumnWidth] = useState(tableNameColumnDefaultWidth);
   const [detailPanelCollapsed, setDetailPanelCollapsed] = useState<DetailPanelCollapsedState>(
     initialState.detailPanelCollapsed,
@@ -1508,7 +1588,17 @@ export function App() {
   const contextMenuAttachmentCount = contextMenuNode?.attachments?.length ?? 0;
   const childCount = selectedSourceNode?.children?.length ?? 0;
   const completedCount = allNodes.filter((node) => node.completed).length;
-  const workbenchGridTemplateColumns = `${workbenchWidths.outline}px minmax(${workbenchWidths.canvas}px, 1fr) ${workbenchWidths.property}px ${workbenchWidths.notes}px`;
+  const workbenchGridTemplateColumns = [
+    workbenchPanelVisibility.outline ? `${workbenchWidths.outline}px` : "0px",
+    workbenchPanelVisibility.canvas ? `minmax(${workbenchWidths.canvas}px, 1fr)` : "0px",
+    workbenchPanelVisibility.property ? `${workbenchWidths.property}px` : "0px",
+    workbenchPanelVisibility.notes ? `${workbenchWidths.notes}px` : "0px",
+  ].join(" ");
+  const visibleWorkbenchPanels = workbenchPanelOrder.filter((panelId) => workbenchPanelVisibility[panelId]);
+  const workbenchResizeHandles = visibleWorkbenchPanels.slice(0, -1).map((left, index) => ({
+    left,
+    right: visibleWorkbenchPanels[index + 1],
+  }));
   const isNonLightMode = themeMode !== "light";
   const themeToggleTitle = themeToggleLabel(themeMode);
 
@@ -1545,6 +1635,7 @@ export function App() {
     setCollapsedNodeIds(new Set(normalizedState.collapsedNodeIds));
     setCanvasView(normalizedState.canvasView);
     setWorkbenchWidths(normalizedState.workbenchWidths);
+    setWorkbenchPanelVisibility(normalizedState.workbenchPanelVisibility);
     setDetailPanelCollapsed(normalizedState.detailPanelCollapsed);
     window.requestAnimationFrame(() => {
       applyingRemoteStateRef.current = false;
@@ -1560,6 +1651,7 @@ export function App() {
     collapsedNodeIds: Array.from(collapsedNodeIds),
     canvasView,
     workbenchWidths,
+    workbenchPanelVisibility,
     detailPanelCollapsed,
   });
 
@@ -1666,6 +1758,7 @@ export function App() {
     collapsedNodeIds,
     canvasView,
     workbenchWidths,
+    workbenchPanelVisibility,
     detailPanelCollapsed,
     isStateStoreReady,
     isSharedStateEnabled,
@@ -1852,6 +1945,13 @@ export function App() {
     setWorkbenchWidths(defaultAppState().workbenchWidths);
   };
 
+  const toggleWorkbenchPanel = (panelId: WorkbenchPanelId) => {
+    setWorkbenchPanelVisibility((currentVisibility) => ({
+      ...currentVisibility,
+      [panelId]: !currentVisibility[panelId],
+    }));
+  };
+
   const resizeAdjacentColumns = (widths: WorkbenchWidths, handle: ResizeHandle, deltaX: number): WorkbenchWidths => {
     const next = { ...widths };
     const applyDelta = (leftKey: keyof WorkbenchWidths, rightKey: keyof WorkbenchWidths) => {
@@ -1870,14 +1970,7 @@ export function App() {
       next[rightKey] = originRight - deltaX;
     };
 
-    if (handle === "outline-property") {
-      applyDelta("outline", "canvas");
-    } else if (handle === "property-canvas") {
-      applyDelta("canvas", "property");
-    } else {
-      applyDelta("property", "notes");
-    }
-
+    applyDelta(handle.left, handle.right);
     return next;
   };
 
@@ -2596,6 +2689,53 @@ export function App() {
         <button data-testid="reset-panel-widths" title="パネル幅をリセット" onClick={resetWorkbenchWidths}>
           <Maximize2 size={16} />
         </button>
+        <span className="separator" />
+        <div className="panel-visibility-controls" aria-label="パネル表示切り替え">
+          <button
+            type="button"
+            data-testid="toggle-outline-pane"
+            className={workbenchPanelVisibility.outline ? "pressed" : ""}
+            aria-pressed={workbenchPanelVisibility.outline}
+            title={workbenchPanelVisibility.outline ? "アウトラインを非表示" : "アウトラインを表示"}
+            onClick={() => toggleWorkbenchPanel("outline")}
+          >
+            <ListTree size={15} />
+            <span>アウトライン</span>
+          </button>
+          <button
+            type="button"
+            data-testid="toggle-canvas-pane"
+            className={workbenchPanelVisibility.canvas ? "pressed" : ""}
+            aria-pressed={workbenchPanelVisibility.canvas}
+            title={workbenchPanelVisibility.canvas ? "キャンバスを非表示" : "キャンバスを表示"}
+            onClick={() => toggleWorkbenchPanel("canvas")}
+          >
+            <Orbit size={15} />
+            <span>キャンバス</span>
+          </button>
+          <button
+            type="button"
+            data-testid="toggle-notes-pane"
+            className={workbenchPanelVisibility.notes ? "pressed" : ""}
+            aria-pressed={workbenchPanelVisibility.notes}
+            title={workbenchPanelVisibility.notes ? "追加情報・備考を非表示" : "追加情報・備考を表示"}
+            onClick={() => toggleWorkbenchPanel("notes")}
+          >
+            <FileText size={15} />
+            <span>備考</span>
+          </button>
+          <button
+            type="button"
+            data-testid="toggle-property-pane"
+            className={workbenchPanelVisibility.property ? "pressed" : ""}
+            aria-pressed={workbenchPanelVisibility.property}
+            title={workbenchPanelVisibility.property ? "プロパティを非表示" : "プロパティを表示"}
+            onClick={() => toggleWorkbenchPanel("property")}
+          >
+            <SquarePen size={15} />
+            <span>プロパティ</span>
+          </button>
+        </div>
         <button
           data-testid="toggle-theme"
           className={isNonLightMode ? "pressed" : ""}
@@ -2666,40 +2806,31 @@ export function App() {
       </div>
 
       <section className="workbench" style={{ gridTemplateColumns: workbenchGridTemplateColumns }}>
-        <aside className="left-pane" data-testid="outline-pane">
-          <div className="pane-title">
-            <span>アウトライン</span>
-            <small>{flatNodes.length} nodes</small>
-          </div>
-          <div className="tree-grid" role="tree">
-            {flatNodes.map((node) => (
-              <button
-                key={node.id}
-                data-outline-node-id={node.id}
-                className={`${selectedId === node.id ? "selected" : ""} ${matchingNodeIds.has(node.id) ? "search-hit" : ""}`}
-                onClick={() => setSelectedId(node.id)}
-                onContextMenu={(event) => openNodeMenu(node.id, event)}
-                style={{ paddingLeft: 6 + node.depth * 14 }}
-              >
-                <CircleDot size={8} />
-                <small>{node.structuralId}</small>
-                <span>{node.label}</span>
-              </button>
-            ))}
-          </div>
-        </aside>
-        <div
-          className="resize-handle outline-property"
-          data-testid="resize-outline-property"
-          onPointerDown={(event) => startWorkbenchResize("outline-property", event)}
-          onPointerMove={moveWorkbenchResize}
-          onPointerUp={stopWorkbenchResize}
-          onPointerCancel={stopWorkbenchResize}
-          role="separator"
-          aria-label="アウトラインとキャンバスの幅を調整"
-          aria-orientation="vertical"
-        />
-
+        {workbenchPanelVisibility.outline && (
+          <aside className="left-pane" data-testid="outline-pane">
+            <div className="pane-title">
+              <span>アウトライン</span>
+              <small>{flatNodes.length} nodes</small>
+            </div>
+            <div className="tree-grid" role="tree">
+              {flatNodes.map((node) => (
+                <button
+                  key={node.id}
+                  data-outline-node-id={node.id}
+                  className={`${selectedId === node.id ? "selected" : ""} ${matchingNodeIds.has(node.id) ? "search-hit" : ""}`}
+                  onClick={() => setSelectedId(node.id)}
+                  onContextMenu={(event) => openNodeMenu(node.id, event)}
+                  style={{ paddingLeft: 6 + node.depth * 14 }}
+                >
+                  <CircleDot size={8} />
+                  <small>{node.structuralId}</small>
+                  <span>{node.label}</span>
+                </button>
+              ))}
+            </div>
+          </aside>
+        )}
+        {workbenchPanelVisibility.canvas && (
         <section className="center-pane">
           <div className="canvas-header">
             <div>
@@ -3190,18 +3321,8 @@ export function App() {
             )}
           </div>
         </section>
-        <div
-          className="resize-handle property-canvas"
-          data-testid="resize-property-canvas"
-          onPointerDown={(event) => startWorkbenchResize("property-canvas", event)}
-          onPointerMove={moveWorkbenchResize}
-          onPointerUp={stopWorkbenchResize}
-          onPointerCancel={stopWorkbenchResize}
-          role="separator"
-          aria-label="キャンバスとプロパティの幅を調整"
-          aria-orientation="vertical"
-        />
-
+        )}
+        {workbenchPanelVisibility.notes && (
         <aside className="notes-panel" data-testid="node-notes-panel">
           <div className="pane-title compact">
             <span>追加情報・備考</span>
@@ -3228,18 +3349,8 @@ export function App() {
             </button>
           </div>
         </aside>
-        <div
-          className="resize-handle canvas-notes"
-          data-testid="resize-canvas-notes"
-          onPointerDown={(event) => startWorkbenchResize("canvas-notes", event)}
-          onPointerMove={moveWorkbenchResize}
-          onPointerUp={stopWorkbenchResize}
-          onPointerCancel={stopWorkbenchResize}
-          role="separator"
-          aria-label="プロパティと追加情報の幅を調整"
-          aria-orientation="vertical"
-        />
-
+        )}
+        {workbenchPanelVisibility.property && (
         <aside className="right-pane" data-testid="property-pane">
           <section className={`panel-section property-section ${detailPanelCollapsed.property ? "collapsed" : ""}`}>
             <button
@@ -3647,6 +3758,22 @@ export function App() {
             )}
           </section>
         </aside>
+        )}
+        {workbenchResizeHandles.map((handle) => (
+          <div
+            key={`${handle.left}-${handle.right}`}
+            className={`resize-handle ${resizeHandleClassName(handle)}`}
+            data-testid={resizeHandleTestId(handle)}
+            onPointerDown={(event) => startWorkbenchResize(handle, event)}
+            onPointerMove={moveWorkbenchResize}
+            onPointerUp={stopWorkbenchResize}
+            onPointerCancel={stopWorkbenchResize}
+            role="separator"
+            aria-label={`${workbenchPanelLabel(handle.left)}と${workbenchPanelLabel(handle.right)}の幅を調整`}
+            aria-orientation="vertical"
+            style={{ gridColumn: workbenchPanelGridColumns[handle.left] }}
+          />
+        ))}
       </section>
 
       <footer className="status-bar" data-testid="status-bar">
