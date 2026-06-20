@@ -227,6 +227,51 @@ test("ネオンモードでは表示変更時に波紋が出て自動で消え�
   await expect(page.getByTestId("neon-wave")).toHaveCount(0, { timeout: 1600 });
 });
 
+test("ネオンモードではノードクリック地点を波源にした空間波紋が出る", async ({ page }) => {
+  await page.getByTestId("toggle-theme").click();
+  await page.getByTestId("toggle-theme").click();
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "neon");
+
+  const node = page.locator('[data-node-id="research"]');
+  const nodeBox = await node.boundingBox();
+  expect(nodeBox).not.toBeNull();
+
+  const clickPoint = {
+    x: nodeBox!.x + nodeBox!.width * 0.62,
+    y: nodeBox!.y + nodeBox!.height * 0.54,
+  };
+  const expectedWavePoint = await page.evaluate(({ x, y }) => {
+    const svg = document.querySelector('[data-testid="mind-map"]') as SVGSVGElement | null;
+    const viewportLayer = document.querySelector('[data-testid="viewport-layer"]') as SVGGElement | null;
+    const screenCtm = viewportLayer?.getScreenCTM();
+    if (!svg || !screenCtm) {
+      return null;
+    }
+
+    const point = svg.createSVGPoint();
+    point.x = x;
+    point.y = y;
+    const viewportPoint = point.matrixTransform(screenCtm.inverse());
+    return { x: viewportPoint.x, y: viewportPoint.y };
+  }, clickPoint);
+  expect(expectedWavePoint).not.toBeNull();
+
+  await page.mouse.click(clickPoint.x, clickPoint.y);
+
+  await expect(page.locator(".neon-wave.click")).toHaveCount(1);
+  await expect(page.locator(".neon-wave.click .neon-space-click-core")).toHaveCount(1);
+  await expect(page.locator(".neon-wave-ring")).toHaveCount(0);
+  await expect(node).toHaveClass(/selected/);
+
+  const wavePoint = await page.locator(".neon-wave.click").evaluate((wave) => ({
+    x: Number(wave.getAttribute("data-wave-x")),
+    y: Number(wave.getAttribute("data-wave-y")),
+  }));
+  expect(Math.abs(wavePoint.x - expectedWavePoint!.x)).toBeLessThan(1);
+  expect(Math.abs(wavePoint.y - expectedWavePoint!.y)).toBeLessThan(1);
+  await expect(page.getByTestId("neon-wave")).toHaveCount(0, { timeout: 1600 });
+});
+
 test("ツリー表示では長いノードテキストが右側バッジと重ならない", async ({ page }) => {
   const attachmentNode = page.locator('[data-node-id="attachment-samples"]');
   await attachmentNode.click();

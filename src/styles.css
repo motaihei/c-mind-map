@@ -2028,6 +2028,15 @@ th {
   transform-origin: center;
 }
 
+.app-shell.theme-neon .neon-space-click-core {
+  fill: rgba(126, 247, 255, 0.05);
+  stroke: rgba(255, 255, 255, 0.16);
+  stroke-width: 1.2;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
 .app-shell.theme-neon .neon-space-outline {
   fill: none;
   stroke: rgba(126, 247, 255, 0.2);
@@ -2045,6 +2054,22 @@ th {
 
 .app-shell.theme-neon .neon-wave.remove .neon-space-grid-line {
   stroke: rgba(255, 224, 143, 0.5);
+}
+
+.app-shell.theme-neon .neon-wave.click .neon-space-grid-line {
+  stroke: rgba(186, 252, 255, 0.44);
+}
+
+.app-shell.theme-neon .neon-wave.click .neon-space-grid-cross {
+  stroke: rgba(255, 255, 255, 0.16);
+}
+
+.app-shell.theme-neon .neon-wave.click .neon-space-grid-coarse-line {
+  stroke: rgba(126, 247, 255, 0.24);
+}
+
+.app-shell.theme-neon .neon-wave:not(.click) .neon-space-click-core {
+  display: none;
 }
 
 .app-shell.theme-neon .map-node {
@@ -2146,8 +2171,36 @@ th {
     animation: neon-space-secondary 900ms cubic-bezier(0.16, 0.72, 0.24, 1) forwards;
   }
 
+  .app-shell.theme-neon .neon-space-click-core {
+    animation: neon-space-click-core 720ms cubic-bezier(0.16, 0.72, 0.24, 1) forwards;
+  }
+
   .app-shell.theme-neon .neon-space-outline {
     animation: neon-space-outline 900ms cubic-bezier(0.2, 0.68, 0.22, 1) forwards;
+  }
+
+  .app-shell.theme-neon .neon-wave.click .neon-space-lens {
+    animation: neon-space-click-lens 760ms cubic-bezier(0.12, 0.8, 0.24, 1) forwards;
+  }
+
+  .app-shell.theme-neon .neon-wave.click .neon-space-grid {
+    animation: neon-space-click-grid 760ms cubic-bezier(0.12, 0.76, 0.22, 1) forwards;
+  }
+
+  .app-shell.theme-neon .neon-wave.click .neon-space-grid-coarse {
+    animation: neon-space-click-grid-coarse 760ms cubic-bezier(0.14, 0.74, 0.24, 1) forwards;
+  }
+
+  .app-shell.theme-neon .neon-wave.click .neon-space-sheen {
+    animation: neon-space-click-sheen 760ms cubic-bezier(0.14, 0.74, 0.24, 1) forwards;
+  }
+
+  .app-shell.theme-neon .neon-wave.click .neon-space-secondary {
+    animation: neon-space-click-secondary 760ms cubic-bezier(0.14, 0.74, 0.24, 1) forwards;
+  }
+
+  .app-shell.theme-neon .neon-wave.click .neon-space-outline {
+    animation: neon-space-click-outline 760ms cubic-bezier(0.14, 0.74, 0.24, 1) forwards;
   }
 
   .app-shell.theme-neon .map-node.selected .node-shape,
@@ -2254,6 +2307,108 @@ th {
   }
 }
 
+@keyframes neon-space-click-core {
+  0% {
+    opacity: 0;
+    transform: scale(0.18, 0.12) skewX(-10deg);
+  }
+  10% {
+    opacity: 0.3;
+    transform: scale(0.74, 0.5) skewX(-6deg);
+  }
+  42% {
+    opacity: 0.16;
+    transform: scale(1.08, 0.82) skewX(3deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.28, 1) skewX(0deg);
+  }
+}
+
+@keyframes neon-space-click-lens {
+  0% {
+    opacity: 0;
+    transform: scale(0.045, 0.035) rotate(-1.5deg);
+  }
+  12% {
+    opacity: 0.42;
+    transform: scale(0.16, 0.12) rotate(-1deg);
+  }
+  34% {
+    opacity: 0.3;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.92, 0.86) rotate(1.4deg);
+  }
+}
+
+@keyframes neon-space-click-grid {
+  0% {
+    opacity: 0.62;
+    transform: scale(0.965) skewX(-1.8deg);
+  }
+  12% {
+    opacity: 0.7;
+    transform: scale(0.982) skewX(-1deg);
+  }
+  42% {
+    opacity: 0.46;
+    transform: scale(1.035) skewX(1.2deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.075) skewX(0deg);
+  }
+}
+
+@keyframes neon-space-click-grid-coarse {
+  0% {
+    opacity: 0.38;
+    transform: scale(0.975) skewY(1.4deg);
+  }
+  38% {
+    opacity: 0.28;
+    transform: scale(1.026) skewY(-1deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.06) skewY(0deg);
+  }
+}
+
+@keyframes neon-space-click-sheen {
+  0% {
+    opacity: 0;
+    transform: scale(0.08, 0.06) rotate(-2deg);
+  }
+  18% {
+    opacity: 0.18;
+    transform: scale(0.2, 0.15) rotate(-1deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.94, 0.84) rotate(1.6deg);
+  }
+}
+
+@keyframes neon-space-click-secondary {
+  0% {
+    opacity: 0;
+    stroke-width: 2.2;
+    transform: scale(0.08, 0.06);
+  }
+  22% {
+    opacity: 0.2;
+  }
+  100% {
+    opacity: 0;
+    stroke-width: 0.5;
+    transform: scale(0.76, 0.66);
+  }
+}
+
 @keyframes neon-space-outline {
   0% {
     opacity: 0;
@@ -2267,6 +2422,22 @@ th {
     opacity: 0;
     stroke-width: 0.55;
     transform: scale(1.14, 1.08);
+  }
+}
+
+@keyframes neon-space-click-outline {
+  0% {
+    opacity: 0;
+    stroke-width: 1.1;
+    transform: scale(0.06, 0.045);
+  }
+  18% {
+    opacity: 0.18;
+  }
+  100% {
+    opacity: 0;
+    stroke-width: 0.45;
+    transform: scale(0.92, 0.86);
   }
 }
 

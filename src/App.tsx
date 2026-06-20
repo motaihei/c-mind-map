@@ -133,7 +133,7 @@ type NeonWave = {
   gridY: number;
   gridWidth: number;
   gridHeight: number;
-  kind: "add" | "remove" | "toggle" | "complete";
+  kind: "add" | "remove" | "toggle" | "complete" | "click";
 };
 
 type MindMapTab = {
@@ -846,6 +846,7 @@ export function App() {
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => loadPersistedTheme());
   const [neonWaves, setNeonWaves] = useState<NeonWave[]>([]);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const viewportLayerRef = useRef<SVGGElement | null>(null);
   const stateRevisionRef = useRef(0);
   const applyingRemoteStateRef = useRef(false);
   const saveInFlightRef = useRef(false);
@@ -914,14 +915,26 @@ export function App() {
     return { left, top, right, bottom };
   }, [layout.nodes, layoutMode]);
   const findPositionedNode = (nodeId: string) => layout.nodes.find((node) => node.id === nodeId);
-  const emitNeonWaveAtNode = (node: PositionedNode | undefined, kind: NeonWave["kind"]) => {
-    if (themeMode !== "neon" || !node) {
+  const clientPointToViewportPoint = (clientX: number, clientY: number) => {
+    const svg = svgRef.current;
+    const viewportLayer = viewportLayerRef.current;
+    const screenCtm = viewportLayer?.getScreenCTM();
+    if (!svg || !screenCtm) {
+      return null;
+    }
+
+    const point = svg.createSVGPoint();
+    point.x = clientX;
+    point.y = clientY;
+    return point.matrixTransform(screenCtm.inverse());
+  };
+  const emitNeonWaveAtPoint = (point: { x: number; y: number } | null, kind: NeonWave["kind"]) => {
+    if (themeMode !== "neon" || !point) {
       return;
     }
 
-    const size = nodeDimensions(node, layoutMode);
-    const centerX = node.x + size.width / 2;
-    const centerY = node.y + size.height / 2;
+    const centerX = point.x;
+    const centerY = point.y;
     const visibleLeft = -canvasView.x / canvasView.scale;
     const visibleTop = -canvasView.y / canvasView.scale;
     const visibleRight = (layout.width - canvasView.x) / canvasView.scale;
@@ -956,6 +969,20 @@ export function App() {
       neonWaveTimeoutsRef.current = neonWaveTimeoutsRef.current.filter((id) => id !== timeoutId);
     }, 900);
     neonWaveTimeoutsRef.current.push(timeoutId);
+  };
+  const emitNeonWaveAtNode = (node: PositionedNode | undefined, kind: NeonWave["kind"]) => {
+    if (!node) {
+      return;
+    }
+
+    const size = nodeDimensions(node, layoutMode);
+    emitNeonWaveAtPoint(
+      {
+        x: node.x + size.width / 2,
+        y: node.y + size.height / 2,
+      },
+      kind,
+    );
   };
   const emitNeonWave = (nodeId: string, kind: NeonWave["kind"]) => {
     emitNeonWaveAtNode(findPositionedNode(nodeId), kind);
@@ -1828,6 +1855,11 @@ export function App() {
     closeNodeMenu();
   };
 
+  const selectNodeFromMap = (nodeId: string, event: MouseEvent<Element>) => {
+    emitNeonWaveAtPoint(clientPointToViewportPoint(event.clientX, event.clientY), "click");
+    setSelectedId(nodeId);
+  };
+
   const selectChildNodeFromList = (childId: string) => {
     if (selectedSourceNode) {
       setCollapsedNodeIds((currentIds) => {
@@ -2146,7 +2178,11 @@ export function App() {
                 onClick={clearSelectionFromCanvas}
                 onContextMenu={(event) => event.preventDefault()}
               >
-                <g data-testid="viewport-layer" transform={`translate(${canvasView.x}, ${canvasView.y}) scale(${canvasView.scale})`}>
+                <g
+                  ref={viewportLayerRef}
+                  data-testid="viewport-layer"
+                  transform={`translate(${canvasView.x}, ${canvasView.y}) scale(${canvasView.scale})`}
+                >
                   <defs>
                     <pattern id="canvasGrid" width="20" height="20" patternUnits="userSpaceOnUse">
                       <path className="grid-line" d="M 20 0 L 0 0 0 20" />
@@ -2181,7 +2217,13 @@ export function App() {
                   {themeMode === "neon" && neonWaves.length > 0 && (
                     <g className="neon-wave-layer" data-testid="neon-wave-layer" aria-hidden="true">
                       {neonWaves.map((wave) => (
-                        <g key={wave.id} className={`neon-wave ${wave.kind}`} data-testid="neon-wave">
+                        <g
+                          key={wave.id}
+                          className={`neon-wave ${wave.kind}`}
+                          data-testid="neon-wave"
+                          data-wave-x={wave.x}
+                          data-wave-y={wave.y}
+                        >
                           <clipPath id={`neon-space-lens-${wave.id}`}>
                             <ellipse cx={wave.x} cy={wave.y} rx={wave.rx} ry={wave.ry} />
                           </clipPath>
@@ -2204,6 +2246,7 @@ export function App() {
                               fill="url(#neonSpaceCoarseGrid)"
                               filter="url(#neonSpaceWarp)"
                             />
+                            <ellipse className="neon-space-click-core" cx={wave.x} cy={wave.y} rx={Math.min(wave.rx * 0.12, 84)} ry={Math.min(wave.ry * 0.12, 60)} />
                             <ellipse className="neon-space-sheen" cx={wave.x} cy={wave.y} rx={wave.rx * 0.82} ry={wave.ry * 0.7} />
                             <ellipse className="neon-space-secondary" cx={wave.x} cy={wave.y} rx={wave.rx * 0.58} ry={wave.ry * 0.48} />
                           </g>
@@ -2242,7 +2285,7 @@ export function App() {
                         data-node-id={node.id}
                         className={`map-node depth-${node.depth} ${selectedId === node.id ? "selected" : ""} ${isCollapsed ? "collapsed" : ""} ${node.completed ? "completed" : ""} ${matchingNodeIds.has(node.id) ? "search-hit" : ""}`}
                         transform={`translate(${node.x}, ${node.y})`}
-                        onClick={() => setSelectedId(node.id)}
+                        onClick={(event) => selectNodeFromMap(node.id, event)}
                         onContextMenu={(event) => openNodeMenu(node.id, event)}
                         tabIndex={0}
                         role="button"
