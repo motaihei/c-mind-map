@@ -340,6 +340,7 @@ test("ネオンモードでは選択ノードと配下ノードの外周と接�
       return {
         animationName: styles.animationName,
         animationDuration: styles.animationDuration,
+        filter: styles.filter,
         speedJitter: styles.getPropertyValue("--selection-speed-jitter").trim(),
         stroke: styles.stroke,
         strokeDasharray: styles.strokeDasharray,
@@ -348,11 +349,14 @@ test("ネオンモードでは選択ノードと配下ノードの外周と接�
     }),
   );
   expect(new Set(orbitStyles.map((styles) => styles.animationDuration)).size).toBeGreaterThan(1);
-  expect(new Set(orbitStyles.map((styles) => styles.stroke)).size).toBeGreaterThan(1);
+  expect(new Set(orbitStyles.map((styles) => styles.stroke)).size).toBe(1);
+  expect(new Set(orbitStyles.map((styles) => styles.filter)).size).toBe(1);
   for (const styles of orbitStyles) {
     expect(styles.animationName).toBe("neon-selection-runner");
+    expect(styles.filter).toContain("255, 128, 28");
+    expect(styles.filter).toContain("255, 42, 18");
     expect(styles.speedJitter).toMatch(/^[01]\.\d{3}$/);
-    expect(styles.stroke).toMatch(/(255, 221, 91|255, 116, 28|255, 57, 29)/);
+    expect(styles.stroke).toContain("255, 96, 24");
     expect(styles.strokeDasharray).not.toBe("none");
     expect(Number.parseFloat(styles.strokeWidth)).toBeLessThanOrEqual(1.7);
   }
@@ -363,15 +367,20 @@ test("ネオンモードでは選択ノードと配下ノードの外周と接�
       return {
         animationName: styles.animationName,
         animationDuration: styles.animationDuration,
+        filter: styles.filter,
         stroke: styles.stroke,
         strokeDasharray: styles.strokeDasharray,
       };
     }),
   );
   expect(new Set(sparkStyles.map((styles) => styles.animationDuration)).size).toBeGreaterThan(1);
+  expect(new Set(sparkStyles.map((styles) => styles.stroke)).size).toBe(1);
+  expect(new Set(sparkStyles.map((styles) => styles.filter)).size).toBe(1);
   for (const styles of sparkStyles) {
     expect(styles.animationName).toBe("neon-selection-sparks");
-    expect(styles.stroke).toMatch(/(255, 248, 168|255, 149, 44|255, 86, 48)/);
+    expect(styles.filter).toContain("255, 128, 28");
+    expect(styles.filter).toContain("255, 42, 18");
+    expect(styles.stroke).toContain("255, 96, 24");
     expect(styles.strokeDasharray).not.toBe("none");
   }
 

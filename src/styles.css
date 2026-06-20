@@ -2246,30 +2246,30 @@ th {
 }
 
 .app-shell.theme-neon [data-orbit-runner="1"] {
-  --selection-runner-color: rgba(255, 221, 91, 0.97);
+  --selection-runner-color: rgba(255, 96, 24, 0.96);
   --selection-runner-dash: 15 85;
-  --selection-runner-filter: drop-shadow(0 0 4px rgba(255, 185, 52, 0.9)) drop-shadow(0 0 9px rgba(255, 69, 20, 0.55));
-  --selection-spark-color: rgba(255, 248, 168, 0.84);
+  --selection-runner-filter: drop-shadow(0 0 4px rgba(255, 128, 28, 0.9)) drop-shadow(0 0 9px rgba(255, 42, 18, 0.55));
+  --selection-spark-color: rgba(255, 96, 24, 0.82);
   --selection-spark-dash: 0.8 12 1.1 25 0.7 60.4;
-  --selection-spark-filter: drop-shadow(0 0 3px rgba(255, 225, 110, 0.64)) drop-shadow(0 0 5px rgba(255, 100, 24, 0.5));
+  --selection-spark-filter: drop-shadow(0 0 3px rgba(255, 128, 28, 0.62)) drop-shadow(0 0 5px rgba(255, 42, 18, 0.5));
 }
 
 .app-shell.theme-neon [data-orbit-runner="2"] {
-  --selection-runner-color: rgba(255, 116, 28, 0.95);
+  --selection-runner-color: rgba(255, 96, 24, 0.96);
   --selection-runner-dash: 10 90;
-  --selection-runner-filter: drop-shadow(0 0 4px rgba(255, 113, 22, 0.88)) drop-shadow(0 0 8px rgba(255, 27, 14, 0.52));
-  --selection-spark-color: rgba(255, 149, 44, 0.8);
+  --selection-runner-filter: drop-shadow(0 0 4px rgba(255, 128, 28, 0.9)) drop-shadow(0 0 9px rgba(255, 42, 18, 0.55));
+  --selection-spark-color: rgba(255, 96, 24, 0.82);
   --selection-spark-dash: 0.6 10 1.5 31 0.6 56.3;
-  --selection-spark-filter: drop-shadow(0 0 3px rgba(255, 164, 36, 0.6)) drop-shadow(0 0 5px rgba(255, 36, 16, 0.48));
+  --selection-spark-filter: drop-shadow(0 0 3px rgba(255, 128, 28, 0.62)) drop-shadow(0 0 5px rgba(255, 42, 18, 0.5));
 }
 
 .app-shell.theme-neon [data-orbit-runner="3"] {
-  --selection-runner-color: rgba(255, 57, 29, 0.93);
+  --selection-runner-color: rgba(255, 96, 24, 0.96);
   --selection-runner-dash: 7 93;
-  --selection-runner-filter: drop-shadow(0 0 4px rgba(255, 58, 24, 0.82)) drop-shadow(0 0 8px rgba(255, 196, 62, 0.36));
-  --selection-spark-color: rgba(255, 86, 48, 0.78);
+  --selection-runner-filter: drop-shadow(0 0 4px rgba(255, 128, 28, 0.9)) drop-shadow(0 0 9px rgba(255, 42, 18, 0.55));
+  --selection-spark-color: rgba(255, 96, 24, 0.82);
   --selection-spark-dash: 0.5 17 1 22 0.8 58.7;
-  --selection-spark-filter: drop-shadow(0 0 3px rgba(255, 89, 38, 0.58)) drop-shadow(0 0 5px rgba(255, 197, 56, 0.4));
+  --selection-spark-filter: drop-shadow(0 0 3px rgba(255, 128, 28, 0.62)) drop-shadow(0 0 5px rgba(255, 42, 18, 0.5));
 }
 
 .app-shell.theme-neon .map-node.selection-root .neon-selection-halo {
