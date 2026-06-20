@@ -813,7 +813,7 @@ test("右下ツリー表示ではエッジが親子ノードの外枠につな�
   const researchTransform = await page.locator('[data-node-id="research"]').getAttribute("transform");
   const rootShape = page.locator('[data-node-id="root"] .node-shape');
   const researchShape = page.locator('[data-node-id="research"] .node-shape');
-  const edgePath = await page.locator(".edges path").first().getAttribute("d");
+  const edgePath = await page.locator('.edges path[data-edge-id="root-shared-tree"]').getAttribute("d");
 
   expect(rootTransform).not.toBeNull();
   expect(researchTransform).not.toBeNull();
@@ -821,11 +821,13 @@ test("右下ツリー表示ではエッジが親子ノードの外枠につな�
 
   const rootMatch = rootTransform!.match(/translate\(([-\d.]+),\s*([-\d.]+)\)/);
   const researchMatch = researchTransform!.match(/translate\(([-\d.]+),\s*([-\d.]+)\)/);
-  const edgeMatch = edgePath!.match(/^M ([-\d.]+) ([-\d.]+) H ([-\d.]+) V ([-\d.]+) H ([-\d.]+)$/);
+  const horizontalSegments = Array.from(edgePath!.matchAll(/M ([-\d.]+) ([-\d.]+) H ([-\d.]+)/g));
+  const verticalSegment = edgePath!.match(/M ([-\d.]+) ([-\d.]+) V ([-\d.]+)/);
 
   expect(rootMatch).not.toBeNull();
   expect(researchMatch).not.toBeNull();
-  expect(edgeMatch).not.toBeNull();
+  expect(horizontalSegments.length).toBeGreaterThan(1);
+  expect(verticalSegment).not.toBeNull();
 
   const rootWidth = Number(await rootShape.getAttribute("width"));
   const rootHeight = Number(await rootShape.getAttribute("height"));
@@ -835,10 +837,34 @@ test("右下ツリー表示ではエッジが親子ノードの外枠につな�
   const researchLeftX = Number(researchMatch![1]);
   const researchCenterY = Number(researchMatch![2]) + researchHeight / 2;
 
-  expect(Number(edgeMatch![1])).toBeCloseTo(rootRightX, 5);
-  expect(Number(edgeMatch![2])).toBeCloseTo(rootCenterY, 5);
-  expect(Number(edgeMatch![4])).toBeCloseTo(researchCenterY, 5);
-  expect(Number(edgeMatch![5])).toBeCloseTo(researchLeftX, 5);
+  expect(Number(horizontalSegments[0][1])).toBeCloseTo(rootRightX, 5);
+  expect(Number(horizontalSegments[0][2])).toBeCloseTo(rootCenterY, 5);
+  expect(Number(verticalSegment![1])).toBeCloseTo(Number(horizontalSegments[0][3]), 5);
+
+  const researchBranch = horizontalSegments.find(
+    (segment) => Math.abs(Number(segment[2]) - researchCenterY) < 0.00001 && Math.abs(Number(segment[3]) - researchLeftX) < 0.00001,
+  );
+  expect(researchBranch).toBeDefined();
+});
+
+test("右下ツリー表示では多数の子ノードの通常接続線を共有幹線に集約する", async ({ page }) => {
+  for (let index = 0; index < 5; index += 1) {
+    await page.locator('[data-node-id="root"]').click();
+    await page.getByTestId("tool-bar").getByTitle("子ノード追加").click();
+  }
+
+  const rootSharedEdge = page.locator('.edges path[data-edge-id="root-shared-tree"]');
+  await expect(rootSharedEdge).toHaveCount(1);
+  await expect(rootSharedEdge).toHaveAttribute("data-edge-kind", "shared-tree");
+  await expect(rootSharedEdge).toHaveClass(/edge-shared-tree/);
+
+  const sharedPath = await rootSharedEdge.getAttribute("d");
+  expect(sharedPath).not.toBeNull();
+  expect((sharedPath!.match(/\bV\b/g) ?? [])).toHaveLength(1);
+  expect((sharedPath!.match(/\bM\b/g) ?? []).length).toBeGreaterThan(5);
+
+  await page.getByTestId("layout-radial").click();
+  await expect(page.locator('.edges path[data-edge-kind="radial"]').first()).toHaveAttribute("d", / C /);
 });
 
 test("右下ツリー表示ではルートノードがグリッド角に合う", async ({ page }) => {

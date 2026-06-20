@@ -684,6 +684,7 @@ button {
   fill: none;
   stroke: #667485;
   stroke-width: 1.6;
+  stroke-linejoin: round;
 }
 
 .mind-map.radial .edges path {
@@ -1956,6 +1957,16 @@ th {
   stroke: rgba(40, 239, 255, 0.78);
   filter: drop-shadow(0 0 4px rgba(40, 239, 255, 0.66));
   stroke-linecap: round;
+}
+
+.app-shell.theme-neon .mind-map.tree .edges path {
+  stroke: rgba(40, 239, 255, 0.72);
+  filter: drop-shadow(0 0 3px rgba(40, 239, 255, 0.48));
+  opacity: 0.86;
+}
+
+.app-shell.theme-neon .mind-map.tree .edges path.edge-shared-tree {
+  filter: drop-shadow(0 0 3px rgba(40, 239, 255, 0.42));
 }
 
 .app-shell.theme-neon .neon-selection-edge-layer {

@@ -86,6 +86,12 @@ type Edge = {
   to: PositionedNode;
 };
 
+type NormalEdgePath = {
+  key: string;
+  d: string;
+  kind: "single" | "shared-tree" | "radial";
+};
+
 type CanvasView = {
   x: number;
   y: number;
@@ -739,6 +745,60 @@ function connectorPath(edge: Edge, mode: LayoutMode) {
   return `M ${radialStartX} ${radialStartY} C ${controlStartX} ${controlStartY}, ${controlEndX} ${controlEndY}, ${radialEndX} ${radialEndY}`;
 }
 
+function treeConnectorPoints(edge: Edge) {
+  const fromSize = nodeDimensions(edge.from, "tree");
+  const toSize = nodeDimensions(edge.to, "tree");
+  const startX = edge.from.x + fromSize.width;
+  const startY = edge.from.y + fromSize.height / 2;
+  const endX = edge.to.x;
+  const endY = edge.to.y + toSize.height / 2;
+  const midX = startX + Math.max(18, (endX - startX) * 0.48);
+
+  return { startX, startY, midX, endX, endY };
+}
+
+function normalEdgePaths(edges: Edge[], mode: LayoutMode): NormalEdgePath[] {
+  if (mode !== "tree") {
+    return edges.map((edge) => ({
+      key: `${edge.from.id}-${edge.to.id}`,
+      d: connectorPath(edge, mode),
+      kind: "radial",
+    }));
+  }
+
+  const groupedEdges = new Map<string, Edge[]>();
+  edges.forEach((edge) => {
+    const siblings = groupedEdges.get(edge.from.id) ?? [];
+    siblings.push(edge);
+    groupedEdges.set(edge.from.id, siblings);
+  });
+
+  return Array.from(groupedEdges.entries()).map(([fromId, siblingEdges]) => {
+    const sortedEdges = [...siblingEdges].sort((left, right) => left.to.y - right.to.y);
+
+    if (sortedEdges.length === 1) {
+      const [edge] = sortedEdges;
+      return {
+        key: `${edge.from.id}-${edge.to.id}`,
+        d: connectorPath(edge, "tree"),
+        kind: "single",
+      };
+    }
+
+    const points = sortedEdges.map(treeConnectorPoints);
+    const { startX, startY, midX } = points[0];
+    const minY = Math.min(...points.map((point) => point.endY), startY);
+    const maxY = Math.max(...points.map((point) => point.endY), startY);
+    const branchSegments = points.map((point) => `M ${point.midX} ${point.endY} H ${point.endX}`).join(" ");
+
+    return {
+      key: `${fromId}-shared-tree`,
+      d: `M ${startX} ${startY} H ${midX} M ${midX} ${minY} V ${maxY} ${branchSegments}`,
+      kind: "shared-tree",
+    };
+  });
+}
+
 function addChildNode(root: MindNode, parentId: string, child: MindNode): MindNode {
   if (root.id === parentId) {
     return { ...root, children: [...(root.children ?? []), child] };
@@ -968,6 +1028,7 @@ export function App() {
     () => (layoutMode === "radial" ? layoutRadial(map, collapsedNodeIds) : layoutTree(map, collapsedNodeIds)),
     [layoutMode, map, collapsedNodeIds],
   );
+  const renderedNormalEdgePaths = useMemo(() => normalEdgePaths(layout.edges, layoutMode), [layout.edges, layoutMode]);
   const canvasViewport = {
     width: Math.max(layout.width, Math.ceil(canvasViewportSize?.width ?? 0)),
     height: Math.max(layout.height, Math.ceil(canvasViewportSize?.height ?? 0)),
@@ -2369,8 +2430,14 @@ export function App() {
                     fill="url(#canvasGrid)"
                   />
                   <g className="edges">
-                    {layout.edges.map((edge) => (
-                      <path key={`${edge.from.id}-${edge.to.id}`} d={connectorPath(edge, layoutMode)} />
+                    {renderedNormalEdgePaths.map((edge) => (
+                      <path
+                        key={edge.key}
+                        className={`edge-path ${edge.kind === "shared-tree" ? "edge-shared-tree" : ""}`}
+                        data-edge-id={edge.key}
+                        data-edge-kind={edge.kind}
+                        d={edge.d}
+                      />
                     ))}
                   </g>
 
