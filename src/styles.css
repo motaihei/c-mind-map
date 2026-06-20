@@ -1608,3 +1608,589 @@ th {
 .app-shell.theme-dark .attachment-badge text {
   fill: var(--dark-text);
 }
+
+.app-shell.theme-neon {
+  --neon-bg: #05070d;
+  --neon-shell: #080d18;
+  --neon-panel: #0b1220;
+  --neon-panel-alt: #10192a;
+  --neon-panel-soft: #142136;
+  --neon-control: #060a12;
+  --neon-control-alt: #101c2f;
+  --neon-border: rgba(42, 236, 255, 0.32);
+  --neon-border-strong: rgba(92, 251, 255, 0.72);
+  --neon-text: #effcff;
+  --neon-muted: #a6cbd4;
+  --neon-dim: #6f8793;
+  --neon-cyan: #28efff;
+  --neon-magenta: #ff4fd8;
+  --neon-lime: #a6ff4d;
+  --neon-amber: #ffd35a;
+  --neon-hover: rgba(40, 239, 255, 0.12);
+  --neon-selected: rgba(22, 91, 120, 0.56);
+  --neon-search: rgba(255, 79, 216, 0.18);
+  --neon-search-border: #ff7ce5;
+  --neon-node: #0d1928;
+  --neon-node-selected: #102d3d;
+  --neon-node-completed: #111922;
+  --neon-grid: rgba(40, 239, 255, 0.16);
+  color: var(--neon-text);
+  background:
+    radial-gradient(circle at 16% 14%, rgba(255, 79, 216, 0.12), transparent 26%),
+    radial-gradient(circle at 86% 10%, rgba(166, 255, 77, 0.08), transparent 24%),
+    linear-gradient(135deg, #03050a 0%, #07111e 48%, #03060b 100%);
+}
+
+.app-shell.theme-neon .menu-bar,
+.app-shell.theme-neon .tool-bar,
+.app-shell.theme-neon .status-bar,
+.app-shell.theme-neon .pane-title,
+.app-shell.theme-neon .canvas-header {
+  border-color: var(--neon-border);
+  background: linear-gradient(180deg, rgba(17, 31, 52, 0.96), rgba(7, 13, 23, 0.96));
+  box-shadow: inset 0 -1px 0 rgba(40, 239, 255, 0.15);
+  color: var(--neon-text);
+}
+
+.app-shell.theme-neon .menu-bar,
+.app-shell.theme-neon .tool-bar,
+.app-shell.theme-neon .root-tabs,
+.app-shell.theme-neon .workbench {
+  border-bottom-color: var(--neon-border);
+}
+
+.app-shell.theme-neon .app-title svg,
+.app-shell.theme-neon .tool-bar button.pressed svg,
+.app-shell.theme-neon .root-tabs button.active svg {
+  color: var(--neon-cyan);
+  filter: drop-shadow(0 0 5px rgba(40, 239, 255, 0.68));
+}
+
+.app-shell.theme-neon .app-title span,
+.app-shell.theme-neon .pane-title small,
+.app-shell.theme-neon .canvas-header span,
+.app-shell.theme-neon .modal-header span,
+.app-shell.theme-neon .archive-note,
+.app-shell.theme-neon .property-grid label span,
+.app-shell.theme-neon .tree-grid small {
+  color: var(--neon-muted);
+}
+
+.app-shell.theme-neon .menu-items button,
+.app-shell.theme-neon .tool-bar button,
+.app-shell.theme-neon .root-tabs button,
+.app-shell.theme-neon .search-box button,
+.app-shell.theme-neon .context-menu button,
+.app-shell.theme-neon .modal-header button,
+.app-shell.theme-neon .root-manager-actions button,
+.app-shell.theme-neon .row-actions button,
+.app-shell.theme-neon .property-actions button {
+  color: var(--neon-text);
+}
+
+.app-shell.theme-neon .menu-items button:hover,
+.app-shell.theme-neon .tool-bar button:hover,
+.app-shell.theme-neon .tool-bar button.pressed,
+.app-shell.theme-neon .search-box button:hover:not(:disabled),
+.app-shell.theme-neon .panel-toggle:hover,
+.app-shell.theme-neon .context-menu button:hover:not(:disabled),
+.app-shell.theme-neon .modal-header button:hover,
+.app-shell.theme-neon .root-manager-actions button:hover,
+.app-shell.theme-neon .row-actions button:hover:not(:disabled),
+.app-shell.theme-neon .property-actions button:hover:not(:disabled) {
+  border-color: var(--neon-border-strong);
+  background: linear-gradient(180deg, rgba(40, 239, 255, 0.16), rgba(255, 79, 216, 0.08));
+  box-shadow: 0 0 14px rgba(40, 239, 255, 0.2);
+}
+
+.app-shell.theme-neon .separator {
+  background: var(--neon-border);
+  box-shadow: 0 0 8px rgba(40, 239, 255, 0.36);
+}
+
+.app-shell.theme-neon .root-tabs {
+  background: var(--neon-shell);
+}
+
+.app-shell.theme-neon .root-tabs button {
+  border-color: var(--neon-border);
+  background: linear-gradient(180deg, rgba(16, 28, 47, 0.96), rgba(8, 14, 25, 0.96));
+}
+
+.app-shell.theme-neon .root-tabs button.active {
+  border-color: var(--neon-border-strong);
+  background: rgba(24, 46, 72, 0.92);
+  box-shadow: 0 0 12px rgba(40, 239, 255, 0.18);
+}
+
+.app-shell.theme-neon .root-tabs button.search-hit,
+.app-shell.theme-neon .tree-grid button.search-hit,
+.app-shell.theme-neon .table-view tbody tr.search-hit,
+.app-shell.theme-neon .table-view tbody tr.search-hit .tree-name-cell {
+  border-color: var(--neon-search-border);
+  background: var(--neon-search);
+  outline-color: var(--neon-search-border);
+  box-shadow: inset 0 0 0 1px rgba(255, 79, 216, 0.28);
+}
+
+.app-shell.theme-neon .root-tabs button.active.search-hit,
+.app-shell.theme-neon .tree-grid button.selected.search-hit,
+.app-shell.theme-neon .table-view tbody tr.selected.search-hit,
+.app-shell.theme-neon .table-view tbody tr.selected.search-hit .tree-name-cell {
+  background: rgba(130, 45, 112, 0.48);
+}
+
+.app-shell.theme-neon .tab-close {
+  color: var(--neon-muted);
+}
+
+.app-shell.theme-neon .tab-close:hover {
+  border-color: var(--neon-border-strong);
+  background: var(--neon-control-alt);
+  color: var(--neon-text);
+}
+
+.app-shell.theme-neon .search-box,
+.app-shell.theme-neon .property-grid input,
+.app-shell.theme-neon .property-grid select,
+.app-shell.theme-neon .property-grid textarea,
+.app-shell.theme-neon .table-task-toggle {
+  border-color: var(--neon-border-strong);
+  background: rgba(3, 7, 14, 0.92);
+  caret-color: var(--neon-cyan);
+  color: var(--neon-text);
+  box-shadow: inset 0 0 12px rgba(40, 239, 255, 0.08);
+}
+
+.app-shell.theme-neon .search-box input {
+  background: transparent;
+  color: var(--neon-text);
+}
+
+.app-shell.theme-neon .search-box input::placeholder,
+.app-shell.theme-neon .notes-panel textarea::placeholder {
+  color: var(--neon-dim);
+}
+
+.app-shell.theme-neon .left-pane,
+.app-shell.theme-neon .right-pane,
+.app-shell.theme-neon .center-pane,
+.app-shell.theme-neon .notes-panel {
+  border-color: var(--neon-border);
+  background: rgba(9, 16, 29, 0.96);
+}
+
+.app-shell.theme-neon .center-pane {
+  background: var(--neon-shell);
+}
+
+.app-shell.theme-neon .tree-grid,
+.app-shell.theme-neon .table-view,
+.app-shell.theme-neon .panel-section,
+.app-shell.theme-neon .file-list,
+.app-shell.theme-neon .mini-table,
+.app-shell.theme-neon .root-manager-dialog {
+  background: var(--neon-panel);
+  color: var(--neon-text);
+}
+
+.app-shell.theme-neon .panel-section.property-section,
+.app-shell.theme-neon .property-grid,
+.app-shell.theme-neon .root-manager-actions,
+.app-shell.theme-neon .context-menu {
+  background: var(--neon-panel-alt);
+}
+
+.app-shell.theme-neon .canvas-frame {
+  background:
+    linear-gradient(rgba(40, 239, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 79, 216, 0.03) 1px, transparent 1px),
+    radial-gradient(circle at 50% 42%, rgba(40, 239, 255, 0.08), transparent 44%),
+    #030711;
+  background-size: 28px 28px, 28px 28px, auto, auto;
+}
+
+.app-shell.theme-neon .tree-grid button {
+  color: var(--neon-text);
+}
+
+.app-shell.theme-neon .tree-grid button:hover,
+.app-shell.theme-neon .table-view tbody tr:hover,
+.app-shell.theme-neon .table-view tbody tr:hover .tree-name-cell,
+.app-shell.theme-neon .mini-table tbody tr.clickable-row:hover {
+  border-color: var(--neon-border-strong);
+  background: var(--neon-hover);
+}
+
+.app-shell.theme-neon .tree-grid button.selected,
+.app-shell.theme-neon .table-view tbody tr.selected,
+.app-shell.theme-neon .table-view tbody tr.selected .tree-name-cell,
+.app-shell.theme-neon .root-manager-table tr.active {
+  border-color: var(--neon-cyan);
+  background: var(--neon-selected);
+  box-shadow: inset 0 0 0 1px rgba(40, 239, 255, 0.22);
+}
+
+.app-shell.theme-neon .status-chips span {
+  border-color: var(--neon-border);
+  background: rgba(16, 28, 47, 0.9);
+  color: var(--neon-text);
+}
+
+.app-shell.theme-neon .table-view th,
+.app-shell.theme-neon .table-view td,
+.app-shell.theme-neon th,
+.app-shell.theme-neon td {
+  border-right-color: var(--neon-border);
+  border-bottom-color: var(--neon-border);
+}
+
+.app-shell.theme-neon th,
+.app-shell.theme-neon .table-view th {
+  background: var(--neon-panel-soft);
+  color: var(--neon-text);
+}
+
+.app-shell.theme-neon .table-view th:nth-child(1),
+.app-shell.theme-neon .tree-name-cell {
+  background: #0c1827;
+}
+
+.app-shell.theme-neon .tree-name-cell {
+  border-right-color: var(--neon-border-strong);
+}
+
+.app-shell.theme-neon .table-view th:nth-child(1) {
+  border-right-color: var(--neon-border-strong);
+}
+
+.app-shell.theme-neon .table-column-resize-handle:hover::after,
+.app-shell.theme-neon .table-column-resize-handle:focus-visible::after {
+  background: var(--neon-cyan);
+  box-shadow: 0 0 10px rgba(40, 239, 255, 0.85);
+}
+
+.app-shell.theme-neon .tree-node-content {
+  --tree-guide-color: rgba(40, 239, 255, 0.72);
+}
+
+.app-shell.theme-neon .table-view tbody tr.completed .tree-node-name,
+.app-shell.theme-neon .map-node.completed .node-label,
+.app-shell.theme-neon .map-node.completed .node-detail {
+  color: var(--neon-dim);
+  fill: var(--neon-dim);
+}
+
+.app-shell.theme-neon .property-grid input:focus,
+.app-shell.theme-neon .property-grid select:focus,
+.app-shell.theme-neon .property-grid textarea:focus,
+.app-shell.theme-neon .notes-panel textarea:focus {
+  border-color: var(--neon-cyan);
+  outline-color: var(--neon-cyan);
+  box-shadow: inset 0 0 0 1px rgba(40, 239, 255, 0.28), 0 0 12px rgba(40, 239, 255, 0.18);
+}
+
+.app-shell.theme-neon .property-grid input:disabled,
+.app-shell.theme-neon .property-grid select:disabled,
+.app-shell.theme-neon .property-grid textarea:disabled,
+.app-shell.theme-neon .notes-panel textarea:disabled {
+  background: #070d16;
+  caret-color: transparent;
+  color: var(--neon-dim);
+}
+
+.app-shell.theme-neon .property-actions button,
+.app-shell.theme-neon .root-manager-actions button,
+.app-shell.theme-neon .row-actions button {
+  border-color: var(--neon-border-strong);
+  background: var(--neon-control-alt);
+}
+
+.app-shell.theme-neon .property-actions button:disabled,
+.app-shell.theme-neon .context-menu button:disabled,
+.app-shell.theme-neon .row-actions button:disabled,
+.app-shell.theme-neon .search-box button:disabled {
+  color: var(--neon-dim);
+}
+
+.app-shell.theme-neon .notes-panel textarea {
+  background: #070d16;
+  caret-color: var(--neon-cyan);
+  color: var(--neon-text);
+}
+
+.app-shell.theme-neon .status-bar {
+  border-top-color: var(--neon-border);
+}
+
+.app-shell.theme-neon .context-menu {
+  border-color: var(--neon-border-strong);
+  box-shadow: 0 0 24px rgba(40, 239, 255, 0.2), 2px 3px 18px rgba(0, 0, 0, 0.65);
+}
+
+.app-shell.theme-neon .modal-backdrop {
+  background: rgba(2, 5, 11, 0.72);
+}
+
+.app-shell.theme-neon .root-manager-dialog {
+  border-color: var(--neon-border-strong);
+  box-shadow: 0 0 32px rgba(40, 239, 255, 0.22), 0 18px 42px rgba(0, 0, 0, 0.68);
+}
+
+.app-shell.theme-neon .modal-header {
+  border-bottom-color: var(--neon-border);
+  background: var(--neon-panel-soft);
+}
+
+.app-shell.theme-neon .root-manager-actions {
+  border-bottom-color: var(--neon-border);
+}
+
+.app-shell.theme-neon .grid-line {
+  stroke: var(--neon-grid);
+}
+
+.app-shell.theme-neon .edges path,
+.app-shell.theme-neon .mind-map.radial .edges path {
+  stroke: rgba(40, 239, 255, 0.78);
+  filter: drop-shadow(0 0 4px rgba(40, 239, 255, 0.66));
+  stroke-linecap: round;
+}
+
+.app-shell.theme-neon .neon-wave-layer {
+  pointer-events: none;
+}
+
+.app-shell.theme-neon .neon-wave {
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.app-shell.theme-neon .neon-space-grid-line {
+  fill: none;
+  stroke: rgba(186, 252, 255, 0.34);
+  stroke-width: 0.55;
+}
+
+.app-shell.theme-neon .neon-space-grid-cross {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.1);
+  stroke-width: 0.4;
+}
+
+.app-shell.theme-neon .neon-space-lens {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.app-shell.theme-neon .neon-space-grid {
+  opacity: 0.78;
+}
+
+.app-shell.theme-neon .neon-space-sheen {
+  fill: rgba(126, 247, 255, 0.05);
+  stroke: none;
+}
+
+.app-shell.theme-neon .neon-space-outline {
+  fill: none;
+  stroke: rgba(126, 247, 255, 0.18);
+  stroke-width: 0.75;
+  stroke-dasharray: 4 7;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.app-shell.theme-neon .neon-wave.add .neon-space-grid-line,
+.app-shell.theme-neon .neon-wave.complete .neon-space-grid-line {
+  stroke: rgba(205, 255, 184, 0.36);
+}
+
+.app-shell.theme-neon .neon-wave.remove .neon-space-grid-line {
+  stroke: rgba(255, 224, 143, 0.35);
+}
+
+.app-shell.theme-neon .map-node {
+  transition: filter 160ms ease, opacity 160ms ease;
+}
+
+.app-shell.theme-neon .map-node .node-shape,
+.app-shell.theme-neon .mind-map.radial .map-node .node-shape {
+  fill: var(--neon-node);
+  stroke: var(--neon-cyan);
+  filter: drop-shadow(0 0 7px rgba(40, 239, 255, 0.42));
+  stroke-width: 1.5;
+}
+
+.app-shell.theme-neon .map-node:hover {
+  filter: drop-shadow(0 0 6px rgba(40, 239, 255, 0.5));
+}
+
+.app-shell.theme-neon .map-node.selected .node-shape,
+.app-shell.theme-neon .mind-map.radial .map-node.selected .node-shape {
+  fill: var(--neon-node-selected);
+  stroke: #7ef7ff;
+  filter: drop-shadow(0 0 10px rgba(40, 239, 255, 0.82));
+  stroke-width: 2.4;
+}
+
+.app-shell.theme-neon .map-node.search-hit .node-shape,
+.app-shell.theme-neon .mind-map.radial .map-node.search-hit .node-shape {
+  fill: #2a1430;
+  stroke: var(--neon-magenta);
+  filter: drop-shadow(0 0 10px rgba(255, 79, 216, 0.72));
+  stroke-width: 2.1;
+}
+
+.app-shell.theme-neon .map-node.selected.search-hit .node-shape,
+.app-shell.theme-neon .mind-map.radial .map-node.selected.search-hit .node-shape {
+  fill: #30203a;
+  stroke: #ffd6f5;
+  filter: drop-shadow(0 0 12px rgba(255, 79, 216, 0.78));
+  stroke-width: 2.5;
+}
+
+.app-shell.theme-neon .map-node.completed > .node-shape,
+.app-shell.theme-neon .mind-map.radial .map-node.completed > .node-shape {
+  fill: var(--neon-node-completed);
+  stroke: var(--neon-lime);
+  filter: drop-shadow(0 0 8px rgba(166, 255, 77, 0.5));
+}
+
+.app-shell.theme-neon .node-label {
+  fill: var(--neon-text);
+}
+
+.app-shell.theme-neon .node-detail {
+  fill: #a9d7df;
+}
+
+.app-shell.theme-neon .task-toggle rect {
+  fill: #040911;
+  stroke: var(--neon-cyan);
+  filter: drop-shadow(0 0 3px rgba(40, 239, 255, 0.55));
+}
+
+.app-shell.theme-neon .task-toggle path {
+  stroke: var(--neon-lime);
+  filter: drop-shadow(0 0 3px rgba(166, 255, 77, 0.75));
+}
+
+.app-shell.theme-neon .collapse-badge rect,
+.app-shell.theme-neon .attachment-badge rect {
+  fill: #07111d;
+  stroke: var(--neon-magenta);
+  filter: drop-shadow(0 0 4px rgba(255, 79, 216, 0.48));
+}
+
+.app-shell.theme-neon .collapse-badge text,
+.app-shell.theme-neon .attachment-badge text {
+  fill: var(--neon-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell.theme-neon .neon-space-lens {
+    animation: neon-space-lens 900ms cubic-bezier(0.16, 0.72, 0.24, 1) forwards;
+  }
+
+  .app-shell.theme-neon .neon-space-grid {
+    animation: neon-space-grid 900ms ease-out forwards;
+  }
+
+  .app-shell.theme-neon .neon-space-outline {
+    animation: neon-space-outline 900ms cubic-bezier(0.2, 0.68, 0.22, 1) forwards;
+  }
+
+  .app-shell.theme-neon .map-node.selected .node-shape,
+  .app-shell.theme-neon .mind-map.radial .map-node.selected .node-shape {
+    animation: neon-node-pulse 2.8s ease-in-out infinite;
+  }
+
+  .app-shell.theme-neon .edges path {
+    animation: neon-edge-flow 3.4s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell.theme-neon *,
+  .app-shell.theme-neon *::before,
+  .app-shell.theme-neon *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .app-shell.theme-neon .neon-wave {
+    opacity: 0;
+  }
+}
+
+@keyframes neon-space-lens {
+  0% {
+    opacity: 0;
+    transform: scale(0.34) rotate(-1.5deg);
+  }
+  24% {
+    opacity: 0.58;
+  }
+  72% {
+    opacity: 0.28;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.55) rotate(1.8deg);
+  }
+}
+
+@keyframes neon-space-grid {
+  0% {
+    opacity: 0.72;
+    transform: translate(-4px, 2px) scale(1.03);
+  }
+  50% {
+    opacity: 0.48;
+    transform: translate(5px, -3px) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(10px, -6px) scale(1.14);
+  }
+}
+
+@keyframes neon-space-outline {
+  0% {
+    opacity: 0;
+    stroke-width: 0.9;
+    transform: scale(0.36);
+  }
+  30% {
+    opacity: 0.2;
+  }
+  100% {
+    opacity: 0;
+    stroke-width: 0.45;
+    transform: scale(1.62);
+  }
+}
+
+@keyframes neon-node-pulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 8px rgba(40, 239, 255, 0.68));
+  }
+  50% {
+    filter: drop-shadow(0 0 14px rgba(40, 239, 255, 0.92));
+  }
+}
+
+@keyframes neon-edge-flow {
+  0%,
+  100% {
+    stroke-opacity: 0.72;
+  }
+  50% {
+    stroke-opacity: 1;
+  }
+}

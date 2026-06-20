@@ -17,6 +17,7 @@ import {
   RefreshCcw,
   Save,
   Search,
+  Sparkles,
   SquarePen,
   Sun,
   Trash2,
@@ -29,7 +30,7 @@ import type { WheelEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 type LayoutMode = "radial" | "tree" | "table";
-type ThemeMode = "light" | "dark";
+type ThemeMode = "light" | "dark" | "neon";
 
 const tableNameColumnMinWidth = 180;
 const tableNameColumnMaxWidth = 520;
@@ -121,6 +122,13 @@ type RootTabMenuState = {
   x: number;
   y: number;
 } | null;
+
+type NeonWave = {
+  id: number;
+  x: number;
+  y: number;
+  kind: "add" | "remove" | "toggle" | "complete";
+};
 
 type MindMapTab = {
   id: string;
@@ -456,7 +464,28 @@ function loadPersistedTheme(): ThemeMode {
     return "light";
   }
 
-  return window.localStorage.getItem(themeStorageKey) === "dark" ? "dark" : "light";
+  const persistedTheme = window.localStorage.getItem(themeStorageKey);
+  return persistedTheme === "dark" || persistedTheme === "neon" ? persistedTheme : "light";
+}
+
+function nextThemeMode(themeMode: ThemeMode): ThemeMode {
+  if (themeMode === "light") {
+    return "dark";
+  }
+  if (themeMode === "dark") {
+    return "neon";
+  }
+  return "light";
+}
+
+function themeToggleLabel(themeMode: ThemeMode) {
+  if (themeMode === "light") {
+    return "ダークモードに切り替え";
+  }
+  if (themeMode === "dark") {
+    return "ネオンモードに切り替え";
+  }
+  return "ライトモードに切り替え";
 }
 
 function estimatedTextWidth(value: string, charWidth: number) {
@@ -809,11 +838,15 @@ export function App() {
     initialState.detailPanelCollapsed,
   );
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => loadPersistedTheme());
+  const [neonWaves, setNeonWaves] = useState<NeonWave[]>([]);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const stateRevisionRef = useRef(0);
   const applyingRemoteStateRef = useRef(false);
   const saveInFlightRef = useRef(false);
   const pendingSharedStateRef = useRef<PersistedAppState | null>(null);
+  const nextNeonWaveIdRef = useRef(1);
+  const pendingNeonWaveRef = useRef<{ nodeId: string; kind: NeonWave["kind"] } | null>(null);
+  const neonWaveTimeoutsRef = useRef<number[]>([]);
   const persistedNodeIds = useMemo(
     () => [...maps, ...archivedMaps].flatMap((mindMap) => collectNodeIds(mindMap.root)),
     [maps, archivedMaps],
@@ -867,6 +900,33 @@ export function App() {
     () => (layoutMode === "radial" ? layoutRadial(map, collapsedNodeIds) : layoutTree(map, collapsedNodeIds)),
     [layoutMode, map, collapsedNodeIds],
   );
+  const findPositionedNode = (nodeId: string) => layout.nodes.find((node) => node.id === nodeId);
+  const emitNeonWaveAtNode = (node: PositionedNode | undefined, kind: NeonWave["kind"]) => {
+    if (themeMode !== "neon" || !node) {
+      return;
+    }
+
+    const size = nodeDimensions(node, layoutMode);
+    const waveId = nextNeonWaveIdRef.current;
+    nextNeonWaveIdRef.current += 1;
+    setNeonWaves((currentWaves) => [
+      ...currentWaves,
+      {
+        id: waveId,
+        x: node.x + size.width / 2,
+        y: node.y + size.height / 2,
+        kind,
+      },
+    ]);
+    const timeoutId = window.setTimeout(() => {
+      setNeonWaves((currentWaves) => currentWaves.filter((wave) => wave.id !== waveId));
+      neonWaveTimeoutsRef.current = neonWaveTimeoutsRef.current.filter((id) => id !== timeoutId);
+    }, 900);
+    neonWaveTimeoutsRef.current.push(timeoutId);
+  };
+  const emitNeonWave = (nodeId: string, kind: NeonWave["kind"]) => {
+    emitNeonWaveAtNode(findPositionedNode(nodeId), kind);
+  };
   const selectedSourceNode = selectedId ? findNode(map, selectedId) : undefined;
   const selectedNode = selectedId ? allNodes.find((node) => node.id === selectedId) : undefined;
   const contextMenuNode = contextMenu ? findNode(map, contextMenu.nodeId) : undefined;
@@ -884,7 +944,8 @@ export function App() {
     const bottom = Math.max(...layout.nodes.map((node) => node.y + nodeDimensions(node, layoutMode).height));
     return { left, top, right, bottom };
   }, [layout.nodes, layoutMode]);
-  const isDarkMode = themeMode === "dark";
+  const isNonLightMode = themeMode !== "light";
+  const themeToggleTitle = themeToggleLabel(themeMode);
 
   const applyPersistedState = (nextState: PersistedAppState) => {
     const normalizedState = normalizePersistedState(nextState);
@@ -1026,6 +1087,29 @@ export function App() {
   useEffect(() => {
     window.localStorage.setItem(themeStorageKey, themeMode);
   }, [themeMode]);
+
+  useEffect(() => {
+    const pendingWave = pendingNeonWaveRef.current;
+    if (!pendingWave) {
+      return;
+    }
+
+    pendingNeonWaveRef.current = null;
+    const positionedNode = findPositionedNode(pendingWave.nodeId);
+    if (!positionedNode) {
+      return;
+    }
+
+    emitNeonWaveAtNode(positionedNode, pendingWave.kind);
+  }, [layout.nodes, layoutMode, themeMode]);
+
+  useEffect(
+    () => () => {
+      neonWaveTimeoutsRef.current.forEach((timeoutId) => window.clearTimeout(timeoutId));
+      neonWaveTimeoutsRef.current = [];
+    },
+    [],
+  );
 
   const clampCanvasView = (view: CanvasView): CanvasView => {
     const minVisible = 96;
@@ -1274,6 +1358,7 @@ export function App() {
     setMaps((currentMaps) => [...currentMaps, nextMap]);
     setActiveMapId(nextMap.id);
     setSelectedId(root.id);
+    pendingNeonWaveRef.current = { nodeId: root.id, kind: "add" };
     setCollapsedNodeIds(new Set());
     resetCanvasView();
     closeAllMenus();
@@ -1435,6 +1520,7 @@ export function App() {
     };
 
     updateActiveMap((currentMap) => addChildNode(currentMap, parentId, child));
+    pendingNeonWaveRef.current = { nodeId: child.id, kind: "add" };
     setCollapsedNodeIds((currentIds) => {
       const nextIds = new Set(currentIds);
       nextIds.delete(parentId);
@@ -1449,6 +1535,7 @@ export function App() {
       return;
     }
 
+    emitNeonWave(nodeId, "remove");
     updateActiveMap((currentMap) => deleteNode(currentMap, nodeId));
     setCollapsedNodeIds((currentIds) => {
       const targetNode = findNode(map, nodeId);
@@ -1674,6 +1761,7 @@ export function App() {
   };
 
   const updateNodeCompleted = (nodeId: string, completed: boolean) => {
+    emitNeonWave(nodeId, "complete");
     updateActiveMap((currentMap) =>
       updateNode(currentMap, nodeId, (node) => applyTaskStatusToSubtree(node, completed)),
     );
@@ -1701,6 +1789,7 @@ export function App() {
       return;
     }
 
+    emitNeonWave(nodeId, "toggle");
     setCollapsedNodeIds((currentIds) => {
       const nextIds = new Set(currentIds);
       if (nextIds.has(nodeId)) {
@@ -1800,14 +1889,14 @@ export function App() {
         </button>
         <button
           data-testid="toggle-theme"
-          className={isDarkMode ? "pressed" : ""}
-          title={isDarkMode ? "ライトモードに切り替え" : "ダークモードに切り替え"}
-          aria-label={isDarkMode ? "ライトモードに切り替え" : "ダークモードに切り替え"}
-          aria-pressed={isDarkMode}
-          onClick={() => setThemeMode((currentMode) => (currentMode === "dark" ? "light" : "dark"))}
+          className={isNonLightMode ? "pressed" : ""}
+          title={themeToggleTitle}
+          aria-label={themeToggleTitle}
+          aria-pressed={isNonLightMode}
+          onClick={() => setThemeMode(nextThemeMode)}
         >
-          {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
-          <span>{isDarkMode ? "ライト" : "ダーク"}</span>
+          {themeMode === "light" ? <Moon size={16} /> : themeMode === "dark" ? <Sparkles size={16} /> : <Sun size={16} />}
+          <span>{themeMode === "light" ? "ダーク" : themeMode === "dark" ? "ネオン" : "ライト"}</span>
         </button>
         <div className="search-box">
           <Search size={15} />
@@ -2036,6 +2125,14 @@ export function App() {
                     <pattern id="canvasGrid" width="20" height="20" patternUnits="userSpaceOnUse">
                       <path className="grid-line" d="M 20 0 L 0 0 0 20" />
                     </pattern>
+                    <pattern id="neonSpaceGrid" width="12" height="12" patternUnits="userSpaceOnUse">
+                      <path className="neon-space-grid-line" d="M 12 0 L 0 0 0 12" />
+                      <path className="neon-space-grid-cross" d="M 6 0 L 6 12 M 0 6 L 12 6" />
+                    </pattern>
+                    <filter id="neonSpaceWarp" x="-18%" y="-18%" width="136%" height="136%">
+                      <feTurbulence type="fractalNoise" baseFrequency="0.025 0.075" numOctaves="2" seed="8" result="spaceNoise" />
+                      <feDisplacementMap in="SourceGraphic" in2="spaceNoise" scale="12" xChannelSelector="R" yChannelSelector="G" />
+                    </filter>
                   </defs>
                   <rect
                     className="canvas-grid"
@@ -2050,6 +2147,31 @@ export function App() {
                       <path key={`${edge.from.id}-${edge.to.id}`} d={connectorPath(edge, layoutMode)} />
                     ))}
                   </g>
+
+                  {themeMode === "neon" && neonWaves.length > 0 && (
+                    <g className="neon-wave-layer" data-testid="neon-wave-layer" aria-hidden="true">
+                      {neonWaves.map((wave) => (
+                        <g key={wave.id} className={`neon-wave ${wave.kind}`} data-testid="neon-wave">
+                          <clipPath id={`neon-space-lens-${wave.id}`}>
+                            <ellipse cx={wave.x} cy={wave.y} rx="118" ry="78" />
+                          </clipPath>
+                          <g className="neon-space-lens" clipPath={`url(#neon-space-lens-${wave.id})`}>
+                            <rect
+                              className="neon-space-grid"
+                              x={wave.x - 132}
+                              y={wave.y - 92}
+                              width="264"
+                              height="184"
+                              fill="url(#neonSpaceGrid)"
+                              filter="url(#neonSpaceWarp)"
+                            />
+                            <ellipse className="neon-space-sheen" cx={wave.x} cy={wave.y} rx="96" ry="60" />
+                          </g>
+                          <ellipse className="neon-space-outline" cx={wave.x} cy={wave.y} rx="118" ry="78" />
+                        </g>
+                      ))}
+                    </g>
+                  )}
 
                   <g className="nodes">
                     {layout.nodes.map((node) => {

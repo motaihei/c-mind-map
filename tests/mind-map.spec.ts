@@ -98,7 +98,7 @@ test("初期表示で業務アプリ型レイアウトとツリーマップが�
   expect(Math.abs(childBox!.y - rootBox!.y)).toBeLessThan(1);
 });
 
-test("ダークモードへ切り替えると再読み込み後もテーマとキャンバス表示が維持される", async ({ page }) => {
+test("テーマ切り替えでダークとネオンが再読み込み後も維持される", async ({ page }) => {
   await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "light");
   await page.screenshot({ path: "output/playwright/light-mode.png", fullPage: true });
 
@@ -125,11 +125,67 @@ test("ダークモードへ切り替えると再読み込み後もテーマと�
   await expect(page.locator(".map-node")).toHaveCount(14);
   await page.screenshot({ path: "output/playwright/dark-mode.png", fullPage: true });
 
+  await page.getByTestId("toggle-theme").click();
+
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "neon");
+  await expect(page.getByTestId("toggle-theme")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("toggle-theme")).toHaveAttribute("title", "ライトモードに切り替え");
+  await expect.poll(() => page.evaluate(() => window.localStorage.getItem("c-mind-map:theme:v1"))).toBe("neon");
+
+  const neonCanvasStyles = await page.evaluate(() => {
+    const canvasFrame = document.querySelector('[data-testid="canvas-frame"]');
+    const nodeShape = document.querySelector(".map-node .node-shape");
+    const baseNodeShape = document.querySelector(".map-node:not(.selected) .node-shape");
+    const edge = document.querySelector(".edges path");
+    return {
+      canvasBackground: canvasFrame ? getComputedStyle(canvasFrame).backgroundColor : "",
+      nodeFill: nodeShape ? getComputedStyle(nodeShape).fill : "",
+      nodeStroke: nodeShape ? getComputedStyle(nodeShape).stroke : "",
+      baseNodeStroke: baseNodeShape ? getComputedStyle(baseNodeShape).stroke : "",
+      edgeStroke: edge ? getComputedStyle(edge).stroke : "",
+    };
+  });
+
+  expect(neonCanvasStyles.canvasBackground).not.toBe(darkCanvasStyles.canvasBackground);
+  expect(neonCanvasStyles.nodeFill).not.toBe(darkCanvasStyles.nodeFill);
+  expect(neonCanvasStyles.edgeStroke).not.toBe(darkCanvasStyles.edgeStroke);
+  expect(neonCanvasStyles.nodeStroke).toContain("126, 247, 255");
+  expect(neonCanvasStyles.baseNodeStroke).toContain("40, 239, 255");
+  expect(neonCanvasStyles.edgeStroke).toContain("40, 239, 255");
+  await expect(page.locator(".map-node")).toHaveCount(14);
+  await page.screenshot({ path: "output/playwright/neon-mode.png", fullPage: true });
+
   await page.reload();
 
-  await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "neon");
   await expect(page.getByTestId("toggle-theme")).toHaveAttribute("title", "ライトモードに切り替え");
+  await expect.poll(() => page.evaluate(() => window.localStorage.getItem("c-mind-map:theme:v1"))).toBe("neon");
   await expect(page.locator(".map-node")).toHaveCount(14);
+});
+
+test("ネオンモードでは表示変更時に波紋が出て自動で消える", async ({ page }) => {
+  await page.getByTestId("toggle-theme").click();
+  await page.getByTestId("toggle-theme").click();
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "neon");
+
+  await page.getByTestId("tool-bar").getByTitle("子ノード追加").click();
+
+  await expect(page.getByTestId("neon-wave")).toHaveCount(1);
+  await expect(page.getByTestId("neon-wave-layer")).toBeVisible();
+  await expect(page.locator(".neon-wave-layer")).toHaveCSS("pointer-events", "none");
+  await expect(page.locator(".neon-space-lens")).toHaveCount(1);
+  await expect(page.locator(".neon-space-grid")).toHaveCount(1);
+  await expect(page.locator(".neon-space-outline")).toHaveCount(1);
+  await expect(page.locator(".neon-wave-ring")).toHaveCount(0);
+  await expect(page.getByTestId("neon-wave")).toHaveCount(0, { timeout: 1600 });
+
+  await page.locator('[data-node-id="research"] [data-testid="node-collapse-toggle"]').click();
+
+  await expect(page.getByTestId("neon-wave")).toHaveCount(1);
+  await expect(page.locator(".neon-space-grid")).toHaveCount(1);
+  await expect(page.locator(".neon-wave-ring")).toHaveCount(0);
+  await expect(page.locator('[data-node-id="persona"]')).toHaveCount(0);
+  await expect(page.getByTestId("neon-wave")).toHaveCount(0, { timeout: 1600 });
 });
 
 test("ツリー表示では長いノードテキストが右側バッジと重ならない", async ({ page }) => {
