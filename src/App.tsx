@@ -3030,71 +3030,6 @@ export function App() {
             )}
           </section>
 
-          <section
-            className={`panel-section neon-settings-section ${isNeonSettingsCollapsed ? "collapsed" : ""}`}
-            data-testid="neon-settings-panel"
-          >
-            <button
-              type="button"
-              className="pane-title compact panel-toggle"
-              data-testid="toggle-neon-settings-panel"
-              onClick={() => setIsNeonSettingsCollapsed((collapsed) => !collapsed)}
-              aria-expanded={!isNeonSettingsCollapsed}
-            >
-              <span>ネオン設定</span>
-              {isNeonSettingsCollapsed ? <Maximize2 size={13} /> : <Minimize2 size={13} />}
-            </button>
-            {!isNeonSettingsCollapsed && (
-              <div className="neon-settings-grid panel-body">
-                <label>
-                  <span>ノード間ライン</span>
-                  <input
-                    type="color"
-                    data-testid="neon-edge-color"
-                    value={neonSettings.edgeColor}
-                    onChange={(event) => updateNeonSetting("edgeColor", event.target.value)}
-                  />
-                </label>
-                <label>
-                  <span>選択線フロー</span>
-                  <input
-                    type="color"
-                    data-testid="neon-selection-flow-color"
-                    value={neonSettings.selectionFlowColor}
-                    onChange={(event) => updateNeonSetting("selectionFlowColor", event.target.value)}
-                  />
-                </label>
-                <label>
-                  <span>未完了巡回線</span>
-                  <input
-                    type="color"
-                    data-testid="neon-incomplete-orbit-color"
-                    value={neonSettings.incompleteOrbitColor}
-                    onChange={(event) => updateNeonSetting("incompleteOrbitColor", event.target.value)}
-                  />
-                </label>
-                <label>
-                  <span>完了巡回線</span>
-                  <input
-                    type="color"
-                    data-testid="neon-completed-orbit-color"
-                    value={neonSettings.completedOrbitColor}
-                    onChange={(event) => updateNeonSetting("completedOrbitColor", event.target.value)}
-                  />
-                </label>
-                <button
-                  type="button"
-                  data-testid="reset-neon-settings"
-                  className="neon-settings-reset"
-                  onClick={() => setNeonSettings(defaultNeonSettings)}
-                >
-                  <RefreshCcw size={14} />
-                  <span>リセット</span>
-                </button>
-              </div>
-            )}
-          </section>
-
           <section className={`panel-section file-list ${detailPanelCollapsed.files ? "collapsed" : ""}`} data-testid="attached-file-list">
             <button
               type="button"
@@ -3183,6 +3118,71 @@ export function App() {
                     )}
                   </tbody>
                 </table>
+              </div>
+            )}
+          </section>
+
+          <section
+            className={`panel-section neon-settings-section ${isNeonSettingsCollapsed ? "collapsed" : ""}`}
+            data-testid="neon-settings-panel"
+          >
+            <button
+              type="button"
+              className="pane-title compact panel-toggle"
+              data-testid="toggle-neon-settings-panel"
+              onClick={() => setIsNeonSettingsCollapsed((collapsed) => !collapsed)}
+              aria-expanded={!isNeonSettingsCollapsed}
+            >
+              <span>ネオン設定</span>
+              {isNeonSettingsCollapsed ? <Maximize2 size={13} /> : <Minimize2 size={13} />}
+            </button>
+            {!isNeonSettingsCollapsed && (
+              <div className="neon-settings-grid panel-body">
+                <label>
+                  <span>ノード間ライン</span>
+                  <input
+                    type="color"
+                    data-testid="neon-edge-color"
+                    value={neonSettings.edgeColor}
+                    onChange={(event) => updateNeonSetting("edgeColor", event.target.value)}
+                  />
+                </label>
+                <label>
+                  <span>選択線フロー</span>
+                  <input
+                    type="color"
+                    data-testid="neon-selection-flow-color"
+                    value={neonSettings.selectionFlowColor}
+                    onChange={(event) => updateNeonSetting("selectionFlowColor", event.target.value)}
+                  />
+                </label>
+                <label>
+                  <span>未完了巡回線</span>
+                  <input
+                    type="color"
+                    data-testid="neon-incomplete-orbit-color"
+                    value={neonSettings.incompleteOrbitColor}
+                    onChange={(event) => updateNeonSetting("incompleteOrbitColor", event.target.value)}
+                  />
+                </label>
+                <label>
+                  <span>完了巡回線</span>
+                  <input
+                    type="color"
+                    data-testid="neon-completed-orbit-color"
+                    value={neonSettings.completedOrbitColor}
+                    onChange={(event) => updateNeonSetting("completedOrbitColor", event.target.value)}
+                  />
+                </label>
+                <button
+                  type="button"
+                  data-testid="reset-neon-settings"
+                  className="neon-settings-reset"
+                  onClick={() => setNeonSettings(defaultNeonSettings)}
+                >
+                  <RefreshCcw size={14} />
+                  <span>リセット</span>
+                </button>
               </div>
             )}
           </section>

@@ -729,6 +729,18 @@ test("ネオン設定でライン色を変更し保存復元とリセットが�
     });
 
   await expect(page.getByTestId("neon-settings-panel")).toBeVisible();
+  await expect(
+    page.evaluate(() => {
+      const childNodeList = document.querySelector('[data-testid="child-node-list"]');
+      const neonSettingsPanel = document.querySelector('[data-testid="neon-settings-panel"]');
+
+      return Boolean(
+        childNodeList &&
+          neonSettingsPanel &&
+          (childNodeList.compareDocumentPosition(neonSettingsPanel) & Node.DOCUMENT_POSITION_FOLLOWING),
+      );
+    }),
+  ).resolves.toBe(true);
   await expect(page.getByTestId("toggle-neon-settings-panel")).toHaveAttribute("aria-expanded", "false");
   await page.getByTestId("toggle-neon-settings-panel").click();
   await expect(page.getByTestId("toggle-neon-settings-panel")).toHaveAttribute("aria-expanded", "true");
