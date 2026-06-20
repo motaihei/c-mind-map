@@ -598,14 +598,15 @@ test("ネオンモードでは親ノード完了時に配下エッジへ伝播�
   expect(selectedCompletedNodeStyles.strokeWidth).toBe("2.4px");
 });
 
-test("ツリー表示では長いノードテキストが右側バッジと重ならない", async ({ page }) => {
+test("ツリー表示では添付バッジが左下にあり詳細テキストが右側から続く", async ({ page }) => {
   const attachmentNode = page.locator('[data-node-id="attachment-samples"]');
   await attachmentNode.click();
   await page.getByTestId("property-name").fill("紐づきファイルサンプルの長い名称確認");
-  await page.getByTestId("property-detail").fill("説明書きが長い場合でも添付バッジの手前で省略される確認");
+  await page.getByTestId("property-detail").fill("説明書きが長い場合でも添付バッジの右側から省略される確認");
 
   const textFit = await page.evaluate(() => {
     const node = document.querySelector('[data-node-id="attachment-samples"]');
+    const shape = node?.querySelector(".node-shape")?.getBoundingClientRect();
     const label = node?.querySelector(".node-label")?.getBoundingClientRect();
     const detail = node?.querySelector(".node-detail")?.getBoundingClientRect();
     const attachment = node?.querySelector(".attachment-badge")?.getBoundingClientRect();
@@ -625,8 +626,15 @@ test("ツリー表示では長いノードテキストが右側バッジと重�
       found: Boolean(node && label && detail && attachment),
       labelText,
       detailText,
-      labelBeforeAttachment: Boolean(label && attachment && label.right <= attachment.left - 1),
-      detailBeforeAttachment: Boolean(detail && attachment && detail.right <= attachment.left - 1),
+      attachmentInsideShape: Boolean(
+        shape &&
+          attachment &&
+          attachment.left >= shape.left &&
+          attachment.bottom <= shape.bottom &&
+          attachment.left - shape.left <= 8 &&
+          shape.bottom - attachment.bottom <= 8,
+      ),
+      detailAfterAttachment: Boolean(detail && attachment && detail.left >= attachment.right + 1),
       labelOverlapsAttachment: Boolean(label && attachment && overlaps(label, attachment)),
       detailOverlapsAttachment: Boolean(detail && attachment && overlaps(detail, attachment)),
     };
@@ -635,8 +643,8 @@ test("ツリー表示では長いノードテキストが右側バッジと重�
   expect(textFit).toEqual(
     expect.objectContaining({
       found: true,
-      labelBeforeAttachment: true,
-      detailBeforeAttachment: true,
+      attachmentInsideShape: true,
+      detailAfterAttachment: true,
       labelOverlapsAttachment: false,
       detailOverlapsAttachment: false,
     }),
@@ -679,11 +687,11 @@ test("プロパティ入力上限とツリー表示の最小表示幅を保つ",
     const shape = node.querySelector(".node-shape")?.getBoundingClientRect();
     const label = node.querySelector(".node-label")?.getBoundingClientRect();
     const detail = node.querySelector(".node-detail")?.getBoundingClientRect();
-    const firstBadge = node.querySelector(".collapse-badge, .attachment-badge")?.getBoundingClientRect();
+    const rightGuard = node.querySelector(".collapse-badge")?.getBoundingClientRect();
     return {
       shapeWidth: shape?.width ?? 0,
       shapeHeight: shape?.height ?? 0,
-      textSlotWidth: label && firstBadge ? firstBadge.left - label.left : 0,
+      textSlotWidth: label ? (rightGuard?.left ?? shape?.right ?? label.right) - label.left : 0,
       detailHeight: detail?.height ?? 0,
     };
   });
@@ -703,10 +711,11 @@ test("プロパティ入力上限とツリー表示の最小表示幅を保つ",
   await page.getByTestId("property-detail").fill(longDetail);
 
   const attachmentMetrics = await page.locator('[data-node-id="attachment-samples"]').evaluate((node) => {
+    const shape = node.querySelector(".node-shape")?.getBoundingClientRect();
     const label = node.querySelector(".node-label")?.getBoundingClientRect();
-    const firstBadge = node.querySelector(".collapse-badge, .attachment-badge")?.getBoundingClientRect();
+    const rightGuard = node.querySelector(".collapse-badge")?.getBoundingClientRect();
     return {
-      textSlotWidth: label && firstBadge ? firstBadge.left - label.left : 0,
+      textSlotWidth: label ? (rightGuard?.left ?? shape?.right ?? label.right) - label.left : 0,
     };
   });
   const attachmentLabelText = await page.evaluate(visibleSvgText, '[data-node-id="attachment-samples"] .node-label');

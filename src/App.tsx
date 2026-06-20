@@ -240,9 +240,13 @@ const radialLabelCharWidth = 11;
 const radialDetailCharWidth = 8;
 const radialBadgeSize = 12;
 const radialBadgeGap = 4;
+const radialAttachmentBadgeX = 25;
+const radialAttachmentBadgeY = radialNodeHeight - radialBadgeSize - 7;
 const treeTextX = 20;
 const treeBadgeSize = 12;
 const treeBadgeGap = 3;
+const treeAttachmentBadgeX = 5;
+const treeAttachmentBadgeY = nodeHeight - treeBadgeSize - 5;
 const nodeTextBadgeGap = 5;
 const neonSelectionRunnerCount = 3;
 const treeColumnGap = 256;
@@ -587,14 +591,15 @@ function truncateSvgText(value: string, maxWidth: number, fontSize: number, isBo
 }
 
 function radialNodeWidth(node: MindNode) {
-  const badgeCount = (node.attachments?.length ? 1 : 0) + (node.children?.length ? 1 : 0);
-  const badgeWidth = badgeCount > 0 ? badgeCount * radialBadgeSize + (badgeCount - 1) * radialBadgeGap + radialNodePaddingX : 0;
-  const contentWidth = Math.max(
-    estimatedTextWidth(nodeDisplayLabel(node), radialLabelCharWidth),
-    estimatedTextWidth(nodeDisplayDetail(node), radialDetailCharWidth),
-  );
+  const hasAttachment = Boolean(node.attachments?.length);
+  const hasChildren = Boolean(node.children?.length);
+  const detailX = hasAttachment ? radialAttachmentBadgeX + radialBadgeSize + radialBadgeGap : radialTextX;
+  const labelWidth = radialTextX + estimatedTextWidth(nodeDisplayLabel(node), radialLabelCharWidth);
+  const detailWidth = detailX + estimatedTextWidth(nodeDisplayDetail(node), radialDetailCharWidth);
+  const badgeWidth = hasChildren ? radialBadgeSize + radialBadgeGap : 0;
+  const contentWidth = Math.max(labelWidth, detailWidth);
 
-  return Math.max(radialMinNodeWidth, radialTextX + contentWidth + radialNodePaddingX + badgeWidth);
+  return Math.max(radialMinNodeWidth, contentWidth + radialNodePaddingX + badgeWidth);
 }
 
 function nodeDimensions(node: MindNode, mode: LayoutMode) {
@@ -2456,22 +2461,24 @@ export function App() {
                       const taskTogglePosition = isRadial ? "translate(12, 13)" : "translate(5, 7)";
                       const textX = isRadial ? radialTextX : treeTextX;
                       const labelY = isRadial ? 19 : 17;
-                      const detailY = isRadial ? 33 : 33;
+                      const hasAttachments = Boolean(node.attachments?.length);
+                      const detailX = hasAttachments
+                        ? (isRadial ? radialAttachmentBadgeX + radialBadgeSize + radialBadgeGap : treeTextX)
+                        : textX;
+                      const detailY = hasAttachments ? (isRadial ? 38 : 36) : isRadial ? 33 : 33;
+                      const attachmentBadgeX = isRadial ? radialAttachmentBadgeX : treeAttachmentBadgeX;
+                      const attachmentBadgeY = isRadial ? radialAttachmentBadgeY : treeAttachmentBadgeY;
                       const badgeY = isRadial ? 18 : 6;
                       const collapseBadgeX = nodeSize.width - (isRadial ? radialNodePaddingX + radialBadgeSize : 16);
-                      const attachmentBadgeX = isRadial
-                        ? collapseBadgeX - (hasChildren ? radialBadgeSize + radialBadgeGap : 0)
-                        : nodeSize.width - 31;
-                      const firstBadgeX = node.attachments?.length
-                        ? attachmentBadgeX
-                        : hasChildren
-                          ? collapseBadgeX
-                          : nodeSize.width - (isRadial ? radialNodePaddingX : treeBadgeGap + treeBadgeSize);
-                      const availableTextWidth = Math.max(0, firstBadgeX - nodeTextBadgeGap - textX);
+                      const rightBadgeX = hasChildren
+                        ? collapseBadgeX
+                        : nodeSize.width - (isRadial ? radialNodePaddingX : treeBadgeGap + treeBadgeSize);
+                      const availableLabelWidth = Math.max(0, rightBadgeX - nodeTextBadgeGap - textX);
+                      const availableDetailWidth = Math.max(0, rightBadgeX - nodeTextBadgeGap - detailX);
                       const safeLabel = nodeDisplayLabel(node);
                       const safeDetail = nodeDisplayDetail(node);
-                      const displayLabel = truncateSvgText(safeLabel, availableTextWidth, isRadial ? 11 : 12, true);
-                      const displayDetail = truncateSvgText(safeDetail, availableTextWidth, isRadial ? 9 : 10);
+                      const displayLabel = truncateSvgText(safeLabel, availableLabelWidth, isRadial ? 11 : 12, true);
+                      const displayDetail = truncateSvgText(safeDetail, availableDetailWidth, isRadial ? 9 : 10);
                       const selectedPathDepth = selectedPathDepths.get(node.id);
                       const isSelectedPathNode = themeMode === "neon" && selectedPathDepth !== undefined;
                       const selectionDelay = `${Math.min(selectedPathDepth ?? 0, 6) * 140 + (node.index % 3) * 38}ms`;
@@ -2624,12 +2631,12 @@ export function App() {
                           <title>{node.label}</title>
                           {displayLabel}
                         </text>
-                        <text x={textX} y={detailY} className="node-detail">
+                        <text x={detailX} y={detailY} className="node-detail">
                           <title>{node.detail}</title>
                           {displayDetail}
                         </text>
-                        {Boolean(node.attachments?.length) && (
-                          <g className="attachment-badge" transform={`translate(${attachmentBadgeX}, ${badgeY})`}>
+                        {hasAttachments && (
+                          <g className="attachment-badge" transform={`translate(${attachmentBadgeX}, ${attachmentBadgeY})`}>
                             <rect width="12" height="12" rx="2" />
                             <text x="6" y="9">
                               F
