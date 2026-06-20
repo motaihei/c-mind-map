@@ -828,6 +828,39 @@ button {
   text-anchor: middle;
 }
 
+.node-add-child {
+  cursor: pointer;
+  opacity: 0;
+  outline: none;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.map-node:hover .node-add-child,
+.map-node:focus-within .node-add-child,
+.node-add-child:focus {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.node-add-child rect {
+  fill: #ffffff;
+  stroke: #4f7890;
+  stroke-width: 1.2;
+}
+
+.node-add-child path {
+  fill: none;
+  stroke: #1f2933;
+  stroke-linecap: round;
+  stroke-width: 1.7;
+}
+
+.node-add-child:focus rect {
+  stroke: #1f5f9b;
+  stroke-width: 1.8;
+}
+
 .right-pane {
   display: flex;
   flex-direction: column;
@@ -1612,6 +1645,15 @@ th {
   fill: var(--dark-text);
 }
 
+.app-shell.theme-dark .node-add-child rect {
+  fill: #111820;
+  stroke: #8ec9ff;
+}
+
+.app-shell.theme-dark .node-add-child path {
+  stroke: #edf5ff;
+}
+
 .app-shell.theme-neon {
   --neon-bg: #05070d;
   --neon-shell: #080d18;
@@ -2369,6 +2411,16 @@ th {
 .app-shell.theme-neon .collapse-badge text,
 .app-shell.theme-neon .attachment-badge text {
   fill: var(--neon-text);
+}
+
+.app-shell.theme-neon .node-add-child rect {
+  fill: #040911;
+  stroke: var(--neon-lime);
+  filter: drop-shadow(0 0 4px rgba(166, 255, 77, 0.62));
+}
+
+.app-shell.theme-neon .node-add-child path {
+  stroke: var(--neon-text);
 }
 
 @media (prefers-reduced-motion: no-preference) {

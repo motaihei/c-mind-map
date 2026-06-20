@@ -131,6 +131,119 @@ test("初期表示で業務アプリ型レイアウトとツリーマップが�
   expect(Math.abs(childBox!.y - rootBox!.y)).toBeLessThan(1);
 });
 
+test("ノードホバーの追加ボタンから対象ノードの子を追加できる", async ({ page }) => {
+  const parentNode = page.locator('[data-node-id="research"]');
+  const addButton = parentNode.getByTestId("node-add-child");
+
+  await expect(addButton).toHaveCSS("opacity", "0");
+  await expect(addButton).toHaveCSS("pointer-events", "none");
+
+  await parentNode.hover();
+
+  await expect(addButton).toHaveCSS("opacity", "1");
+  await expect(addButton).toHaveCSS("pointer-events", "auto");
+
+  const treeButtonMetrics = await parentNode.evaluate((node) => {
+    const overlaps = (a: DOMRect, b: DOMRect) =>
+      a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    const shape = node.querySelector(".node-shape")?.getBoundingClientRect();
+    const add = node.querySelector('[data-testid="node-add-child"]')?.getBoundingClientRect();
+    const label = node.querySelector(".node-label")?.getBoundingClientRect();
+    const detail = node.querySelector(".node-detail")?.getBoundingClientRect();
+    const collapse = node.querySelector(".collapse-badge")?.getBoundingClientRect();
+
+    return {
+      found: Boolean(shape && add),
+      insideShape: Boolean(
+        shape &&
+          add &&
+          add.left >= shape.left &&
+          add.right <= shape.right + 1 &&
+          add.top >= shape.top &&
+          add.bottom <= shape.bottom + 1,
+      ),
+      rightBottom: Boolean(
+        shape &&
+          add &&
+          shape.right - add.right <= 5 &&
+          shape.bottom - add.bottom <= 5,
+      ),
+      overlapsLabel: Boolean(add && label && overlaps(add, label)),
+      overlapsDetail: Boolean(add && detail && overlaps(add, detail)),
+      overlapsCollapse: Boolean(add && collapse && overlaps(add, collapse)),
+    };
+  });
+
+  expect(treeButtonMetrics).toEqual({
+    found: true,
+    insideShape: true,
+    rightBottom: true,
+    overlapsLabel: false,
+    overlapsDetail: false,
+    overlapsCollapse: false,
+  });
+
+  await addButton.click();
+
+  await expect(page.locator(".map-node")).toHaveCount(15);
+  await expect(page.getByTestId("property-name")).toHaveValue("新規ノード 1");
+  await expect(page.locator('[data-node-id="research"]')).not.toHaveClass(/selected/);
+  await expect(page.locator('[data-node-id="custom-1"]')).toHaveClass(/selected/);
+  await expect
+    .poll(async () => {
+      const state = await readSharedState(page);
+      return findNodeInState(state.maps[0].root, "research")?.children?.map((child: any) => child.id) ?? [];
+    })
+    .toEqual(["persona", "scene", "custom-1"]);
+
+  await page.getByTestId("layout-radial").click();
+  await expect(page.getByTestId("status-bar")).toContainText("Layout: radial");
+
+  const radialParentNode = page.locator('[data-node-id="research"]');
+  await radialParentNode.hover();
+  await expect(radialParentNode.getByTestId("node-add-child")).toHaveCSS("opacity", "1");
+
+  const radialButtonMetrics = await radialParentNode.evaluate((node) => {
+    const overlaps = (a: DOMRect, b: DOMRect) =>
+      a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    const shape = node.querySelector(".node-shape")?.getBoundingClientRect();
+    const add = node.querySelector('[data-testid="node-add-child"]')?.getBoundingClientRect();
+    const label = node.querySelector(".node-label")?.getBoundingClientRect();
+    const detail = node.querySelector(".node-detail")?.getBoundingClientRect();
+    const collapse = node.querySelector(".collapse-badge")?.getBoundingClientRect();
+
+    return {
+      found: Boolean(shape && add),
+      insideShape: Boolean(
+        shape &&
+          add &&
+          add.left >= shape.left &&
+          add.right <= shape.right + 1 &&
+          add.top >= shape.top &&
+          add.bottom <= shape.bottom + 1,
+      ),
+      rightBottom: Boolean(
+        shape &&
+          add &&
+          shape.right - add.right <= 6 &&
+          shape.bottom - add.bottom <= 4,
+      ),
+      overlapsLabel: Boolean(add && label && overlaps(add, label)),
+      overlapsDetail: Boolean(add && detail && overlaps(add, detail)),
+      overlapsCollapse: Boolean(add && collapse && overlaps(add, collapse)),
+    };
+  });
+
+  expect(radialButtonMetrics).toEqual({
+    found: true,
+    insideShape: true,
+    rightBottom: true,
+    overlapsLabel: false,
+    overlapsDetail: false,
+    overlapsCollapse: false,
+  });
+});
+
 test("テーマ切り替えでダークとネオンが再読み込み後も維持される", async ({ page }) => {
   await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "light");
   await page.screenshot({ path: "output/playwright/light-mode.png", fullPage: true });

@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import type { CSSProperties } from "react";
+import type { KeyboardEvent } from "react";
 import type { PointerEvent } from "react";
 import type { MouseEvent } from "react";
 import type { WheelEvent } from "react";
@@ -254,6 +255,8 @@ const treeBadgeGap = 3;
 const treeAttachmentBadgeX = 5;
 const treeAttachmentBadgeY = nodeHeight - treeBadgeSize - 5;
 const nodeTextBadgeGap = 5;
+const nodeAddButtonSize = 15;
+const nodeAddButtonGap = 3;
 const neonSelectionRunnerCount = 3;
 const treeColumnGap = 256;
 const treeRowGap = 60;
@@ -2081,6 +2084,20 @@ export function App() {
     setSelectedId(nodeId);
   };
 
+  const createChildNodeFromMapButton = (parentId: string, event: MouseEvent<Element> | KeyboardEvent<Element>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    createChildNode(parentId);
+    closeFileMenu();
+  };
+
+  const handleAddChildKeyDown = (parentId: string, event: KeyboardEvent<Element>) => {
+    if (event.key !== "Enter" && event.key !== " ") {
+      return;
+    }
+    createChildNodeFromMapButton(parentId, event);
+  };
+
   const selectChildNodeFromList = (childId: string) => {
     if (selectedSourceNode) {
       setCollapsedNodeIds((currentIds) => {
@@ -2537,11 +2554,14 @@ export function App() {
                       const attachmentBadgeY = isRadial ? radialAttachmentBadgeY : treeAttachmentBadgeY;
                       const badgeY = isRadial ? 18 : 6;
                       const collapseBadgeX = nodeSize.width - (isRadial ? radialNodePaddingX + radialBadgeSize : 16);
+                      const addButtonX = nodeSize.width - nodeAddButtonSize - nodeAddButtonGap;
+                      const addButtonY = nodeSize.height - nodeAddButtonSize - (isRadial ? 2 : nodeAddButtonGap);
                       const rightBadgeX = hasChildren
                         ? collapseBadgeX
                         : nodeSize.width - (isRadial ? radialNodePaddingX : treeBadgeGap + treeBadgeSize);
                       const availableLabelWidth = Math.max(0, rightBadgeX - nodeTextBadgeGap - textX);
-                      const availableDetailWidth = Math.max(0, rightBadgeX - nodeTextBadgeGap - detailX);
+                      const detailGuardX = Math.min(rightBadgeX, addButtonX);
+                      const availableDetailWidth = Math.max(0, detailGuardX - nodeTextBadgeGap - detailX);
                       const safeLabel = nodeDisplayLabel(node);
                       const safeDetail = nodeDisplayDetail(node);
                       const displayLabel = truncateSvgText(safeLabel, availableLabelWidth, isRadial ? 11 : 12, true);
@@ -2730,6 +2750,23 @@ export function App() {
                             </text>
                           </g>
                         )}
+                        <g
+                          className="node-add-child"
+                          data-testid="node-add-child"
+                          data-parent-node-id={node.id}
+                          transform={`translate(${addButtonX}, ${addButtonY})`}
+                          onClick={(event) => createChildNodeFromMapButton(node.id, event)}
+                          onKeyDown={(event) => handleAddChildKeyDown(node.id, event)}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`${node.label}に子ノードを追加`}
+                        >
+                          <title>子ノードを追加</title>
+                          <rect width={nodeAddButtonSize} height={nodeAddButtonSize} rx="3" />
+                          <path
+                            d={`M ${nodeAddButtonSize / 2} 4 L ${nodeAddButtonSize / 2} ${nodeAddButtonSize - 4} M 4 ${nodeAddButtonSize / 2} L ${nodeAddButtonSize - 4} ${nodeAddButtonSize / 2}`}
+                          />
+                        </g>
                       </g>
                     );
                     })}
