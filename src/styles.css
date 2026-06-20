@@ -36,12 +36,55 @@ button {
 }
 
 .app-shell {
+  --scrollbar-track: #e7ebef;
+  --scrollbar-thumb: #aeb8c3;
+  --scrollbar-thumb-hover: #8fa3ba;
+  --scrollbar-corner: #d8dee6;
   display: grid;
   grid-template-rows: 28px 34px 30px minmax(0, 1fr) 24px;
   width: 100%;
   height: 100%;
   overflow: hidden;
   background: #cfd4da;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
+}
+
+.app-shell *,
+.app-shell *::before,
+.app-shell *::after {
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
+}
+
+.app-shell::-webkit-scrollbar,
+.app-shell *::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.app-shell::-webkit-scrollbar-track,
+.app-shell *::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+.app-shell::-webkit-scrollbar-thumb,
+.app-shell *::-webkit-scrollbar-thumb {
+  min-width: 34px;
+  min-height: 34px;
+  border: 2px solid var(--scrollbar-track);
+  border-radius: 8px;
+  background: var(--scrollbar-thumb);
+}
+
+.app-shell::-webkit-scrollbar-thumb:hover,
+.app-shell *::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+
+.app-shell::-webkit-scrollbar-corner,
+.app-shell *::-webkit-scrollbar-corner {
+  background: var(--scrollbar-corner);
 }
 
 .menu-bar,
@@ -1350,6 +1393,10 @@ th {
   --dark-node-muted: #b3c0ce;
   --dark-edge: #7f91a6;
   --dark-grid: rgba(154, 171, 193, 0.18);
+  --scrollbar-track: #161b21;
+  --scrollbar-thumb: #4b5a6a;
+  --scrollbar-thumb-hover: #65778b;
+  --scrollbar-corner: #20262d;
   color: var(--dark-text);
   background: var(--dark-bg);
 }
@@ -1744,6 +1791,10 @@ th {
   --neon-node-completed: #111922;
   --neon-node-completed-border: rgba(92, 111, 122, 0.78);
   --neon-grid: rgba(40, 239, 255, 0.16);
+  --scrollbar-track: #070d16;
+  --scrollbar-thumb: rgba(40, 239, 255, 0.34);
+  --scrollbar-thumb-hover: rgba(255, 79, 216, 0.42);
+  --scrollbar-corner: #0b1220;
   color: var(--neon-text);
   background:
     radial-gradient(circle at 16% 14%, rgba(255, 79, 216, 0.12), transparent 26%),

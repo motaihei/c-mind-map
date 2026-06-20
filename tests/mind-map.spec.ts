@@ -309,6 +309,42 @@ test("テーマ切り替えでダークとネオンが再読み込み後も維�
   await expect(page.locator(".map-node")).toHaveCount(14);
 });
 
+test("スクロールバー配色はテーマごとにパネルとリストへ反映される", async ({ page }) => {
+  const readScrollbarStyles = async () =>
+    page.evaluate(() => {
+      const selectors = [".workbench", ".root-tabs", ".tree-grid", '[data-testid="child-node-list"] .panel-body'];
+      return selectors.map((selector) => {
+        const element = document.querySelector(selector);
+        const styles = element ? getComputedStyle(element) : null;
+        return {
+          selector,
+          scrollbarColor: styles?.scrollbarColor ?? "",
+          scrollbarWidth: styles?.scrollbarWidth ?? "",
+        };
+      });
+    });
+
+  const lightStyles = await readScrollbarStyles();
+  expect(lightStyles.every((styles) => styles.scrollbarColor.includes("174, 184, 195"))).toBe(true);
+  expect(lightStyles.every((styles) => styles.scrollbarWidth === "thin")).toBe(true);
+
+  await page.getByTestId("toggle-theme").click();
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "dark");
+
+  const darkStyles = await readScrollbarStyles();
+  expect(darkStyles.every((styles) => styles.scrollbarColor.includes("75, 90, 106"))).toBe(true);
+  expect(darkStyles.every((styles) => styles.scrollbarColor.includes("22, 27, 33"))).toBe(true);
+  expect(darkStyles.every((styles) => styles.scrollbarWidth === "thin")).toBe(true);
+
+  await page.getByTestId("toggle-theme").click();
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "neon");
+
+  const neonStyles = await readScrollbarStyles();
+  expect(neonStyles.every((styles) => styles.scrollbarColor.includes("40, 239, 255"))).toBe(true);
+  expect(neonStyles.every((styles) => styles.scrollbarColor.includes("7, 13, 22"))).toBe(true);
+  expect(neonStyles.every((styles) => styles.scrollbarWidth === "thin")).toBe(true);
+});
+
 test("ノード操作ボタンの枠線色はテーマごとに完了トグルへ揃う", async ({ page }) => {
   const readStrokes = async () =>
     page.locator('[data-node-id="research"]').evaluate((node) => {
