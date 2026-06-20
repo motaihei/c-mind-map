@@ -1100,6 +1100,53 @@ button {
   line-height: 1.35;
 }
 
+.copy-field-wrap {
+  position: relative;
+  min-width: 0;
+}
+
+.property-grid .copy-field-wrap input,
+.property-grid .copy-field-wrap textarea {
+  padding-right: 31px;
+}
+
+.copy-field-button {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border: 1px solid #b7c2cc;
+  border-radius: 4px;
+  padding: 0;
+  background: rgba(247, 250, 252, 0.94);
+  color: #4d5966;
+  line-height: 1;
+}
+
+.copy-field-button:hover:not(:disabled),
+.copy-field-button:focus-visible {
+  border-color: #4f7da8;
+  background: #e8f3ff;
+  color: #244f74;
+  outline: 1px solid #4f7da8;
+  outline-offset: 0;
+}
+
+.copy-field-button.copied {
+  border-color: #3f8f62;
+  background: #e6f7ec;
+  color: #237245;
+}
+
+.copy-field-button:disabled {
+  color: #9aa4af;
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
 .neon-settings-grid input[type="color"] {
   width: 38px;
   height: 24px;
@@ -1232,6 +1279,20 @@ button {
   cursor: text;
   font-size: 12px;
   line-height: 1.45;
+}
+
+.notes-panel .copy-field-wrap {
+  height: 100%;
+  min-height: 0;
+}
+
+.notes-panel .copy-field-wrap textarea {
+  padding-right: 36px;
+}
+
+.notes-panel .copy-field-button {
+  top: 5px;
+  right: 5px;
 }
 
 .notes-panel textarea:disabled {
@@ -1769,6 +1830,30 @@ th {
   color: var(--dark-text);
 }
 
+.app-shell.theme-dark .copy-field-button {
+  border-color: var(--dark-border-strong);
+  background: rgba(43, 51, 61, 0.94);
+  color: var(--dark-muted);
+}
+
+.app-shell.theme-dark .copy-field-button:hover:not(:disabled),
+.app-shell.theme-dark .copy-field-button:focus-visible {
+  border-color: var(--dark-selected-border);
+  background: var(--dark-hover);
+  color: var(--dark-text);
+  outline-color: var(--dark-selected-border);
+}
+
+.app-shell.theme-dark .copy-field-button.copied {
+  border-color: #67b587;
+  background: rgba(43, 77, 56, 0.92);
+  color: #b8f0cc;
+}
+
+.app-shell.theme-dark .copy-field-button:disabled {
+  color: var(--dark-dim);
+}
+
 .app-shell.theme-dark .status-bar {
   border-top-color: var(--dark-border);
 }
@@ -2257,6 +2342,33 @@ th {
   background: #070d16;
   caret-color: var(--neon-cyan);
   color: var(--neon-text);
+}
+
+.app-shell.theme-neon .copy-field-button {
+  border-color: var(--neon-border-strong);
+  background: rgba(16, 28, 47, 0.92);
+  color: var(--neon-muted);
+  box-shadow: 0 0 8px rgba(40, 239, 255, 0.12);
+}
+
+.app-shell.theme-neon .copy-field-button:hover:not(:disabled),
+.app-shell.theme-neon .copy-field-button:focus-visible {
+  border-color: var(--neon-cyan);
+  background: linear-gradient(180deg, rgba(40, 239, 255, 0.18), rgba(255, 79, 216, 0.08));
+  color: var(--neon-text);
+  outline-color: var(--neon-cyan);
+  box-shadow: 0 0 12px rgba(40, 239, 255, 0.28);
+}
+
+.app-shell.theme-neon .copy-field-button.copied {
+  border-color: #79ffc7;
+  background: rgba(24, 82, 60, 0.76);
+  color: #c6ffe7;
+  box-shadow: 0 0 12px rgba(121, 255, 199, 0.24);
+}
+
+.app-shell.theme-neon .copy-field-button:disabled {
+  color: var(--neon-dim);
 }
 
 .app-shell.theme-neon .status-bar {

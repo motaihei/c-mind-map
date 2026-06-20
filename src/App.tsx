@@ -1,7 +1,9 @@
 import {
   AlignLeft,
   Archive,
+  Check,
   CircleDot,
+  Copy,
   ExternalLink,
   FileText,
   FolderKanban,
@@ -32,6 +34,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 type LayoutMode = "radial" | "tree" | "table";
 type ThemeMode = "light" | "dark" | "neon";
+type CopyField = "property-name" | "property-detail" | "node-notes";
 
 const tableNameColumnMinWidth = 180;
 const tableNameColumnMaxWidth = 520;
@@ -1207,6 +1210,7 @@ export function App() {
   const [isNeonSettingsCollapsed, setIsNeonSettingsCollapsed] = useState(true);
   const [neonWaves, setNeonWaves] = useState<NeonWave[]>([]);
   const [neonCompletionPulses, setNeonCompletionPulses] = useState<NeonCompletionPulse[]>([]);
+  const [copiedField, setCopiedField] = useState<CopyField | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const canvasFrameRef = useRef<HTMLDivElement | null>(null);
   const viewportLayerRef = useRef<SVGGElement | null>(null);
@@ -1219,6 +1223,7 @@ export function App() {
   const neonWaveTimeoutsRef = useRef<number[]>([]);
   const nextNeonCompletionPulseIdRef = useRef(1);
   const neonCompletionPulseTimeoutsRef = useRef<number[]>([]);
+  const copiedFieldTimeoutRef = useRef<number | null>(null);
   const persistedNodeIds = useMemo(
     () => [...maps, ...archivedMaps].flatMap((mindMap) => collectNodeIds(mindMap.root)),
     [maps, archivedMaps],
@@ -1507,6 +1512,28 @@ export function App() {
   const isNonLightMode = themeMode !== "light";
   const themeToggleTitle = themeToggleLabel(themeMode);
 
+  const copyTextToClipboard = (field: CopyField, text: string) => {
+    if (!selectedSourceNode || !navigator.clipboard?.writeText) {
+      return;
+    }
+
+    navigator.clipboard
+      .writeText(text)
+      .then(() => {
+        setCopiedField(field);
+        if (copiedFieldTimeoutRef.current !== null) {
+          window.clearTimeout(copiedFieldTimeoutRef.current);
+        }
+        copiedFieldTimeoutRef.current = window.setTimeout(() => {
+          setCopiedField(null);
+          copiedFieldTimeoutRef.current = null;
+        }, 1200);
+      })
+      .catch(() => {
+        setCopiedField(null);
+      });
+  };
+
   const applyPersistedState = (nextState: PersistedAppState) => {
     const normalizedState = normalizePersistedState(nextState);
     applyingRemoteStateRef.current = true;
@@ -1712,6 +1739,10 @@ export function App() {
       neonWaveTimeoutsRef.current = [];
       neonCompletionPulseTimeoutsRef.current.forEach((timeoutId) => window.clearTimeout(timeoutId));
       neonCompletionPulseTimeoutsRef.current = [];
+      if (copiedFieldTimeoutRef.current !== null) {
+        window.clearTimeout(copiedFieldTimeoutRef.current);
+        copiedFieldTimeoutRef.current = null;
+      }
     },
     [],
   );
@@ -3176,13 +3207,26 @@ export function App() {
             <span>追加情報・備考</span>
             <FileText size={13} />
           </div>
-          <textarea
-            data-testid="node-notes"
-            value={selectedSourceNode?.notes ?? ""}
-            disabled={!selectedSourceNode}
-            placeholder={selectedSourceNode ? "このノードの追加情報、備考、作業メモを入力" : "ノード未選択"}
-            onChange={(event) => selectedSourceNode && updateNodeNotes(selectedSourceNode.id, event.target.value)}
-          />
+          <div className="copy-field-wrap notes-copy-wrap">
+            <textarea
+              data-testid="node-notes"
+              value={selectedSourceNode?.notes ?? ""}
+              disabled={!selectedSourceNode}
+              placeholder={selectedSourceNode ? "このノードの追加情報、備考、作業メモを入力" : "ノード未選択"}
+              onChange={(event) => selectedSourceNode && updateNodeNotes(selectedSourceNode.id, event.target.value)}
+            />
+            <button
+              type="button"
+              className={`copy-field-button ${copiedField === "node-notes" ? "copied" : ""}`}
+              data-testid="copy-node-notes"
+              disabled={!selectedSourceNode}
+              title={copiedField === "node-notes" ? "コピーしました" : "追加情報・備考をコピー"}
+              aria-label={copiedField === "node-notes" ? "追加情報・備考をコピーしました" : "追加情報・備考をコピー"}
+              onClick={() => copyTextToClipboard("node-notes", selectedSourceNode?.notes ?? "")}
+            >
+              {copiedField === "node-notes" ? <Check size={13} /> : <Copy size={13} />}
+            </button>
+          </div>
         </aside>
         <div
           className="resize-handle canvas-notes"
@@ -3216,24 +3260,64 @@ export function App() {
                 </label>
                 <label>
                   <span>名称</span>
-                  <input
-                    data-testid="property-name"
-                    value={selectedSourceNode ? clampText(selectedSourceNode.label, maxNodeLabelLength) : ""}
-                    disabled={!selectedSourceNode}
-                    maxLength={maxNodeLabelLength}
-                    onChange={(event) => selectedSourceNode && updateNodeLabel(selectedSourceNode.id, event.target.value)}
-                  />
+                  <div className="copy-field-wrap">
+                    <input
+                      data-testid="property-name"
+                      value={selectedSourceNode ? clampText(selectedSourceNode.label, maxNodeLabelLength) : ""}
+                      disabled={!selectedSourceNode}
+                      maxLength={maxNodeLabelLength}
+                      onChange={(event) =>
+                        selectedSourceNode && updateNodeLabel(selectedSourceNode.id, event.target.value)
+                      }
+                    />
+                    <button
+                      type="button"
+                      className={`copy-field-button ${copiedField === "property-name" ? "copied" : ""}`}
+                      data-testid="copy-property-name"
+                      disabled={!selectedSourceNode}
+                      title={copiedField === "property-name" ? "コピーしました" : "名称をコピー"}
+                      aria-label={copiedField === "property-name" ? "名称をコピーしました" : "名称をコピー"}
+                      onClick={() =>
+                        copyTextToClipboard(
+                          "property-name",
+                          selectedSourceNode ? clampText(selectedSourceNode.label, maxNodeLabelLength) : "",
+                        )
+                      }
+                    >
+                      {copiedField === "property-name" ? <Check size={13} /> : <Copy size={13} />}
+                    </button>
+                  </div>
                 </label>
                 <label>
                   <span>説明</span>
-                  <textarea
-                    data-testid="property-detail"
-                    value={selectedSourceNode ? clampText(selectedSourceNode.detail, maxNodeDetailLength) : ""}
-                    disabled={!selectedSourceNode}
-                    maxLength={maxNodeDetailLength}
-                    rows={3}
-                    onChange={(event) => selectedSourceNode && updateNodeDetail(selectedSourceNode.id, event.target.value)}
-                  />
+                  <div className="copy-field-wrap">
+                    <textarea
+                      data-testid="property-detail"
+                      value={selectedSourceNode ? clampText(selectedSourceNode.detail, maxNodeDetailLength) : ""}
+                      disabled={!selectedSourceNode}
+                      maxLength={maxNodeDetailLength}
+                      rows={3}
+                      onChange={(event) =>
+                        selectedSourceNode && updateNodeDetail(selectedSourceNode.id, event.target.value)
+                      }
+                    />
+                    <button
+                      type="button"
+                      className={`copy-field-button ${copiedField === "property-detail" ? "copied" : ""}`}
+                      data-testid="copy-property-detail"
+                      disabled={!selectedSourceNode}
+                      title={copiedField === "property-detail" ? "コピーしました" : "説明をコピー"}
+                      aria-label={copiedField === "property-detail" ? "説明をコピーしました" : "説明をコピー"}
+                      onClick={() =>
+                        copyTextToClipboard(
+                          "property-detail",
+                          selectedSourceNode ? clampText(selectedSourceNode.detail, maxNodeDetailLength) : "",
+                        )
+                      }
+                    >
+                      {copiedField === "property-detail" ? <Check size={13} /> : <Copy size={13} />}
+                    </button>
+                  </div>
                 </label>
                 <label>
                   <span>状態</span>

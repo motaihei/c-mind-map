@@ -2415,6 +2415,49 @@ test("ノードごとに追加情報と備考の長文メモを保存できる",
   await expect(page.getByTestId("node-notes")).toHaveValue(researchNotes);
 });
 
+test("プロパティと追加情報のコピーボタンで各テキストをコピーできる", async ({ page }) => {
+  const name = "コピー確認ノード";
+  const detail = "説明欄からコピーされる本文";
+  const notes = "追加情報のコピー確認\n備考も含めてコピーする";
+
+  await page.evaluate(() => {
+    const targetWindow = window as typeof window & { __clipboardWrites: string[] };
+    targetWindow.__clipboardWrites = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          targetWindow.__clipboardWrites.push(text);
+        },
+      },
+    });
+  });
+
+  await page.locator('[data-node-id="research"]').click();
+  await page.getByTestId("property-name").fill(name);
+  await page.getByTestId("property-detail").fill(detail);
+  await page.getByTestId("node-notes").fill(notes);
+  await expect(page.getByTestId("property-name")).toHaveValue(name);
+  await expect(page.getByTestId("property-detail")).toHaveValue(detail);
+  await expect(page.getByTestId("node-notes")).toHaveValue(notes);
+
+  await page.getByTestId("copy-property-name").click();
+  await expect(page.getByTestId("copy-property-name")).toHaveAttribute("title", "コピーしました");
+  await page.getByTestId("copy-property-detail").click();
+  await expect(page.getByTestId("copy-property-detail")).toHaveAttribute("title", "コピーしました");
+  await page.getByTestId("copy-node-notes").click();
+  await expect(page.getByTestId("copy-node-notes")).toHaveAttribute("title", "コピーしました");
+
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const targetWindow = window as typeof window & { __clipboardWrites?: string[] };
+        return targetWindow.__clipboardWrites ?? [];
+      }),
+    )
+    .toEqual([name, detail, notes]);
+});
+
 test("プロパティ系パネルは追加情報・備考の左隣に表示される", async ({ page }) => {
   const outlineBox = await page.getByTestId("outline-pane").boundingBox();
   const propertyBox = await page.getByTestId("property-pane").boundingBox();
