@@ -272,18 +272,26 @@ test("ネオンモードではノードクリック地点を波源にした空�
   await expect(page.getByTestId("neon-wave")).toHaveCount(0, { timeout: 1600 });
 });
 
-test("ネオンモードでは選択ノードと配下ノードの外周に控えめな巡回発光線が出る", async ({ page }) => {
+test("ネオンモードでは選択ノードと配下ノードの外周と接続線に控えめな巡回発光線が出る", async ({ page }) => {
   await expect(page.getByTestId("neon-selection-orbit")).toHaveCount(0);
+  await expect(page.getByTestId("neon-selection-edge")).toHaveCount(0);
 
   await page.getByTestId("toggle-theme").click();
   await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "dark");
   await page.locator('[data-node-id="research"]').click();
   await expect(page.getByTestId("neon-selection-orbit")).toHaveCount(0);
+  await expect(page.getByTestId("neon-selection-edge")).toHaveCount(0);
 
   await page.getByTestId("toggle-theme").click();
   await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "neon");
 
   await expect(page.getByTestId("neon-selection-orbit")).toHaveCount(3);
+  await expect(page.getByTestId("neon-selection-edge-layer")).toBeVisible();
+  await expect(page.locator(".neon-selection-edge-layer")).toHaveCSS("pointer-events", "none");
+  await expect(page.getByTestId("neon-selection-edge")).toHaveCount(2);
+  await expect(page.locator('[data-testid="neon-selection-edge"][data-edge-id="research-persona"]')).toHaveCount(1);
+  await expect(page.locator('[data-testid="neon-selection-edge"][data-edge-id="research-scene"]')).toHaveCount(1);
+  await expect(page.locator('[data-testid="neon-selection-edge"][data-edge-id="root-research"]')).toHaveCount(0);
   await expect(page.locator('[data-node-id="research"]')).toHaveClass(/selection-root/);
   await expect(page.locator('[data-node-id="persona"]')).toHaveClass(/selection-path/);
   await expect(page.locator('[data-node-id="scene"]')).toHaveClass(/selection-path/);
@@ -315,6 +323,33 @@ test("ネオンモードでは選択ノードと配下ノードの外周に控�
   expect(sparkStyles.animationName).toBe("neon-selection-sparks");
   expect(sparkStyles.stroke).toContain("255, 245, 190");
   expect(sparkStyles.strokeDasharray).not.toBe("none");
+
+  const edgeGlowStyles = await page.locator('[data-testid="neon-selection-edge"][data-edge-id="research-persona"] .neon-selection-edge-glow').evaluate((edge) => {
+    const styles = getComputedStyle(edge);
+    return {
+      animationName: styles.animationName,
+      stroke: styles.stroke,
+      strokeWidth: styles.strokeWidth,
+    };
+  });
+  expect(edgeGlowStyles.animationName).toBe("neon-selection-edge-glow");
+  expect(edgeGlowStyles.stroke).toContain("255, 79, 216");
+  expect(Number.parseFloat(edgeGlowStyles.strokeWidth)).toBeGreaterThan(5);
+
+  const edgeFlowStyles = await page.locator('[data-testid="neon-selection-edge"][data-edge-id="research-persona"] .neon-selection-edge-flow').evaluate((edge) => {
+    const styles = getComputedStyle(edge);
+    return {
+      animationName: styles.animationName,
+      stroke: styles.stroke,
+      strokeDasharray: styles.strokeDasharray,
+      strokeWidth: styles.strokeWidth,
+    };
+  });
+  expect(edgeFlowStyles.animationName).toContain("neon-selection-edge-propagation");
+  expect(edgeFlowStyles.animationName).toContain("neon-selection-edge-current");
+  expect(edgeFlowStyles.stroke).toContain("230, 255, 255");
+  expect(edgeFlowStyles.strokeDasharray).not.toBe("none");
+  expect(Number.parseFloat(edgeFlowStyles.strokeWidth)).toBeGreaterThanOrEqual(2);
 
   const descendantOrbitOpacity = await page.locator('[data-node-id="persona"] .neon-selection-orbit').evaluate((orbit) => {
     return Number.parseFloat(getComputedStyle(orbit).opacity);
@@ -358,6 +393,21 @@ test("ネオンモードでは選択ノードと配下ノードの外周に控�
   });
   expect(reducedSparkStyles.animationDuration).toMatch(/^(0\.01ms|1e-05s)$/);
   expect(reducedSparkStyles.animationIterationCount).toBe("1");
+
+  const reducedEdgeStyles = await page.locator('[data-testid="neon-selection-edge"][data-edge-id="research-persona"] .neon-selection-edge-flow').evaluate((edge) => {
+    const styles = getComputedStyle(edge);
+    return {
+      animationDuration: styles.animationDuration,
+      animationIterationCount: styles.animationIterationCount,
+    };
+  });
+  expect(reducedEdgeStyles.animationDuration).toMatch(/^(0\.01ms|1e-05s)(, (0\.01ms|1e-05s))*$/);
+  expect(reducedEdgeStyles.animationIterationCount).toContain("1");
+
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.locator('[data-node-id="research"] [data-testid="node-collapse-toggle"]').click();
+  await expect(page.locator('[data-node-id="persona"]')).toHaveCount(0);
+  await expect(page.getByTestId("neon-selection-edge")).toHaveCount(0);
 });
 
 test("ネオンモードでは親ノード完了時に配下エッジへ伝播パルスが走る", async ({ page }) => {

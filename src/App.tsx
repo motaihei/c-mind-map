@@ -143,6 +143,12 @@ type NeonCompletionPulse = {
   depth: number;
 };
 
+type NeonSelectionEdge = {
+  edgeKey: string;
+  path: string;
+  depth: number;
+};
+
 type MindMapTab = {
   id: string;
   title: string;
@@ -1050,6 +1056,19 @@ export function App() {
     () => (selectedSourceNode ? collectDescendantDepths(selectedSourceNode) : new Map<string, number>()),
     [selectedSourceNode],
   );
+  const neonSelectionEdges = useMemo<NeonSelectionEdge[]>(() => {
+    if (themeMode !== "neon" || !selectedSourceNode?.children?.length) {
+      return [];
+    }
+
+    return layout.edges
+      .filter((edge) => selectedPathDepths.has(edge.from.id) && selectedPathDepths.has(edge.to.id))
+      .map((edge) => ({
+        edgeKey: `${edge.from.id}-${edge.to.id}`,
+        path: connectorPath(edge, layoutMode),
+        depth: selectedPathDepths.get(edge.to.id) ?? 1,
+      }));
+  }, [layout.edges, layoutMode, selectedPathDepths, selectedSourceNode, themeMode]);
   const selectedNode = selectedId ? allNodes.find((node) => node.id === selectedId) : undefined;
   const contextMenuNode = contextMenu ? findNode(map, contextMenu.nodeId) : undefined;
   const rootTabMenuMap = rootTabMenu ? maps.find((candidate) => candidate.id === rootTabMenu.mapId) : undefined;
@@ -2278,6 +2297,24 @@ export function App() {
                       <path key={`${edge.from.id}-${edge.to.id}`} d={connectorPath(edge, layoutMode)} />
                     ))}
                   </g>
+
+                  {neonSelectionEdges.length > 0 && (
+                    <g className="neon-selection-edge-layer" data-testid="neon-selection-edge-layer" aria-hidden="true">
+                      {neonSelectionEdges.map((edge) => (
+                        <g
+                          key={edge.edgeKey}
+                          className="neon-selection-edge"
+                          data-testid="neon-selection-edge"
+                          data-edge-id={edge.edgeKey}
+                          data-depth={edge.depth}
+                          style={{ "--selection-edge-delay": `${Math.min(edge.depth - 1, 6) * 135}ms` } as CSSProperties}
+                        >
+                          <path className="neon-selection-edge-glow" d={edge.path} pathLength={100} />
+                          <path className="neon-selection-edge-flow" d={edge.path} pathLength={100} />
+                        </g>
+                      ))}
+                    </g>
+                  )}
 
                   {themeMode === "neon" && neonCompletionPulses.length > 0 && (
                     <g className="neon-completion-pulse-layer" data-testid="neon-completion-pulse-layer" aria-hidden="true">
