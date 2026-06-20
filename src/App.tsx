@@ -91,6 +91,11 @@ type CanvasView = {
   scale: number;
 };
 
+type CanvasViewportSize = {
+  width: number;
+  height: number;
+};
+
 type WorkbenchWidths = {
   outline: number;
   property: number;
@@ -876,6 +881,7 @@ export function App() {
   const [isStateStoreReady, setIsStateStoreReady] = useState(false);
   const [isSharedStateEnabled, setIsSharedStateEnabled] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
+  const [canvasViewportSize, setCanvasViewportSize] = useState<CanvasViewportSize | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState>(null);
   const [fileMenu, setFileMenu] = useState<FileMenuState>(null);
   const [rootTabMenu, setRootTabMenu] = useState<RootTabMenuState>(null);
@@ -892,6 +898,7 @@ export function App() {
   const [neonWaves, setNeonWaves] = useState<NeonWave[]>([]);
   const [neonCompletionPulses, setNeonCompletionPulses] = useState<NeonCompletionPulse[]>([]);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const canvasFrameRef = useRef<HTMLDivElement | null>(null);
   const viewportLayerRef = useRef<SVGGElement | null>(null);
   const stateRevisionRef = useRef(0);
   const applyingRemoteStateRef = useRef(false);
@@ -955,6 +962,10 @@ export function App() {
     () => (layoutMode === "radial" ? layoutRadial(map, collapsedNodeIds) : layoutTree(map, collapsedNodeIds)),
     [layoutMode, map, collapsedNodeIds],
   );
+  const canvasViewport = {
+    width: Math.max(layout.width, Math.ceil(canvasViewportSize?.width ?? 0)),
+    height: Math.max(layout.height, Math.ceil(canvasViewportSize?.height ?? 0)),
+  };
   const contentBounds = useMemo(() => {
     const left = Math.min(...layout.nodes.map((node) => node.x));
     const top = Math.min(...layout.nodes.map((node) => node.y));
@@ -985,12 +996,12 @@ export function App() {
     const centerY = point.y;
     const visibleLeft = -canvasView.x / canvasView.scale;
     const visibleTop = -canvasView.y / canvasView.scale;
-    const visibleRight = (layout.width - canvasView.x) / canvasView.scale;
-    const visibleBottom = (layout.height - canvasView.y) / canvasView.scale;
+    const visibleRight = (canvasViewport.width - canvasView.x) / canvasView.scale;
+    const visibleBottom = (canvasViewport.height - canvasView.y) / canvasView.scale;
     const waveLeft = Math.min(0, contentBounds.left, visibleLeft) - 96;
     const waveTop = Math.min(0, contentBounds.top, visibleTop) - 96;
-    const waveRight = Math.max(layout.width, contentBounds.right, visibleRight) + 96;
-    const waveBottom = Math.max(layout.height, contentBounds.bottom, visibleBottom) + 96;
+    const waveRight = Math.max(canvasViewport.width, contentBounds.right, visibleRight) + 96;
+    const waveBottom = Math.max(canvasViewport.height, contentBounds.bottom, visibleBottom) + 96;
     const rx = Math.max(Math.abs(centerX - waveLeft), Math.abs(waveRight - centerX));
     const ry = Math.max(Math.abs(centerY - waveTop), Math.abs(waveBottom - centerY));
     const gridInsetX = rx * 1.08;
@@ -1243,6 +1254,40 @@ export function App() {
   }, [themeMode]);
 
   useEffect(() => {
+    const canvasFrame = canvasFrameRef.current;
+    if (!canvasFrame) {
+      return undefined;
+    }
+
+    const updateCanvasViewportSize = () => {
+      const rect = canvasFrame.getBoundingClientRect();
+      setCanvasViewportSize((currentSize) => {
+        const nextSize = {
+          width: Math.ceil(rect.width),
+          height: Math.ceil(rect.height),
+        };
+
+        if (currentSize?.width === nextSize.width && currentSize.height === nextSize.height) {
+          return currentSize;
+        }
+
+        return nextSize;
+      });
+    };
+
+    updateCanvasViewportSize();
+
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", updateCanvasViewportSize);
+      return () => window.removeEventListener("resize", updateCanvasViewportSize);
+    }
+
+    const resizeObserver = new ResizeObserver(updateCanvasViewportSize);
+    resizeObserver.observe(canvasFrame);
+    return () => resizeObserver.disconnect();
+  }, []);
+
+  useEffect(() => {
     const pendingWave = pendingNeonWaveRef.current;
     if (!pendingWave) {
       return;
@@ -1278,14 +1323,14 @@ export function App() {
 
     if (scaledRight < minVisible) {
       nextX += minVisible - scaledRight;
-    } else if (scaledLeft > layout.width - minVisible) {
-      nextX -= scaledLeft - (layout.width - minVisible);
+    } else if (scaledLeft > canvasViewport.width - minVisible) {
+      nextX -= scaledLeft - (canvasViewport.width - minVisible);
     }
 
     if (scaledBottom < minVisible) {
       nextY += minVisible - scaledBottom;
-    } else if (scaledTop > layout.height - minVisible) {
-      nextY -= scaledTop - (layout.height - minVisible);
+    } else if (scaledTop > canvasViewport.height - minVisible) {
+      nextY -= scaledTop - (canvasViewport.height - minVisible);
     }
 
     return { ...view, x: nextX, y: nextY };
@@ -2166,7 +2211,7 @@ export function App() {
               <span>Children {childCount}</span>
             </div>
           </div>
-          <div className="canvas-frame" data-testid="canvas-frame">
+          <div ref={canvasFrameRef} className="canvas-frame" data-testid="canvas-frame">
             {layoutMode === "table" ? (
               <div
                 className="table-view"
@@ -2272,7 +2317,7 @@ export function App() {
                 ref={svgRef}
                 data-testid="mind-map"
                 className={`mind-map ${layoutMode} ${isPanning ? "panning" : ""}`}
-                viewBox={`0 0 ${layout.width} ${layout.height}`}
+                viewBox={`0 0 ${canvasViewport.width} ${canvasViewport.height}`}
                 preserveAspectRatio={layoutMode === "tree" ? "xMinYMin meet" : "xMidYMid meet"}
                 role="img"
                 aria-label="マインドマップ"
@@ -2308,10 +2353,10 @@ export function App() {
                   </defs>
                   <rect
                     className="canvas-grid"
-                    x={-layout.width}
-                    y={-layout.height}
-                    width={layout.width * 3}
-                    height={layout.height * 3}
+                    x={-canvasViewport.width}
+                    y={-canvasViewport.height}
+                    width={canvasViewport.width * 3}
+                    height={canvasViewport.height * 3}
                     fill="url(#canvasGrid)"
                   />
                   <g className="edges">

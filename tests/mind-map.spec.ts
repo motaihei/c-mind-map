@@ -1822,6 +1822,63 @@ test("パネル境界をドラッグして横幅を調整できる", async ({ pa
   expect(propertyAfter!.width).toBeLessThan(propertyBefore!.width - 45);
 });
 
+test("ネオンモードのベースグリッドは拡張したキャンバス全体を一層で覆う", async ({ page }) => {
+  await page.getByTestId("toggle-theme").click();
+  await page.getByTestId("toggle-theme").click();
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "neon");
+  await expect(page.locator(".neon-space-grid")).toHaveCount(0);
+  await expect(page.locator(".neon-space-grid-coarse")).toHaveCount(0);
+
+  const canvasBefore = await page.getByTestId("canvas-frame").boundingBox();
+  const handle = await page.getByTestId("resize-property-canvas").boundingBox();
+
+  expect(canvasBefore).not.toBeNull();
+  expect(handle).not.toBeNull();
+
+  await page.mouse.move(handle!.x + handle!.width / 2, handle!.y + handle!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle!.x + handle!.width / 2 + 560, handle!.y + handle!.height / 2);
+  await page.mouse.up();
+
+  await expect.poll(async () => {
+    const current = await page.getByTestId("canvas-frame").boundingBox();
+    return Math.round(current?.width ?? 0);
+  }).toBeGreaterThan(Math.round(canvasBefore!.width + 520));
+
+  const gridCoverage = await page.evaluate(() => {
+    const frame = document.querySelector('[data-testid="canvas-frame"]') as HTMLElement | null;
+    const canvas = document.querySelector('[data-testid="mind-map"]') as SVGSVGElement | null;
+    const grid = document.querySelector(".canvas-grid") as SVGGraphicsElement | null;
+    const frameRect = frame?.getBoundingClientRect();
+    const canvasRect = canvas?.getBoundingClientRect();
+    const gridRect = grid?.getBoundingClientRect();
+    const viewBox = canvas?.viewBox.baseVal;
+    const frameBackgroundImage = frame ? getComputedStyle(frame).backgroundImage : "";
+
+    return {
+      frameWidth: frameRect?.width ?? 0,
+      canvasWidth: canvasRect?.width ?? 0,
+      gridLeft: gridRect?.left ?? 0,
+      gridRight: gridRect?.right ?? 0,
+      frameLeft: frameRect?.left ?? 0,
+      frameRight: frameRect?.right ?? 0,
+      canvasLeft: canvasRect?.left ?? 0,
+      canvasRight: canvasRect?.right ?? 0,
+      viewBoxWidth: viewBox?.width ?? 0,
+      viewBoxHeight: viewBox?.height ?? 0,
+      frameBackgroundImage,
+    };
+  });
+
+  expect(gridCoverage.frameBackgroundImage).not.toContain("linear-gradient");
+  expect(gridCoverage.viewBoxWidth).toBeGreaterThanOrEqual(gridCoverage.frameWidth);
+  expect(gridCoverage.viewBoxHeight).toBeGreaterThan(0);
+  expect(gridCoverage.gridLeft).toBeLessThanOrEqual(gridCoverage.frameLeft + 1);
+  expect(gridCoverage.gridRight).toBeGreaterThanOrEqual(gridCoverage.frameRight - 1);
+  expect(gridCoverage.gridLeft).toBeLessThanOrEqual(gridCoverage.canvasLeft + 1);
+  expect(gridCoverage.gridRight).toBeGreaterThanOrEqual(gridCoverage.canvasRight - 1);
+});
+
 test("パネル幅は隣接パネルの最小幅を超えても上限なく伸ばせる", async ({ page }) => {
   const propertyBefore = await page.getByTestId("property-pane").boundingBox();
   const canvasBefore = await page.getByTestId("canvas-frame").boundingBox();
