@@ -239,7 +239,6 @@ const treeBadgeSize = 12;
 const treeBadgeGap = 3;
 const nodeTextBadgeGap = 5;
 const neonSelectionRunnerCount = 3;
-const neonSelectionMotionIntervalMs = 1250;
 const treeColumnGap = 256;
 const treeRowGap = 60;
 const minWorkbenchWidths: WorkbenchWidths = {
@@ -892,8 +891,6 @@ export function App() {
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => loadPersistedTheme());
   const [neonWaves, setNeonWaves] = useState<NeonWave[]>([]);
   const [neonCompletionPulses, setNeonCompletionPulses] = useState<NeonCompletionPulse[]>([]);
-  const [neonSelectionMotionStep, setNeonSelectionMotionStep] = useState(0);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const viewportLayerRef = useRef<SVGGElement | null>(null);
   const stateRevisionRef = useRef(0);
@@ -1244,31 +1241,6 @@ export function App() {
   useEffect(() => {
     window.localStorage.setItem(themeStorageKey, themeMode);
   }, [themeMode]);
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const syncPreference = () => setPrefersReducedMotion(mediaQuery.matches);
-    syncPreference();
-    mediaQuery.addEventListener("change", syncPreference);
-
-    return () => {
-      mediaQuery.removeEventListener("change", syncPreference);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (themeMode !== "neon" || !selectedId || prefersReducedMotion) {
-      return undefined;
-    }
-
-    const intervalId = window.setInterval(() => {
-      setNeonSelectionMotionStep((currentStep) => (currentStep + 1) % 997);
-    }, neonSelectionMotionIntervalMs);
-
-    return () => {
-      window.clearInterval(intervalId);
-    };
-  }, [prefersReducedMotion, selectedId, themeMode]);
 
   useEffect(() => {
     const pendingWave = pendingNeonWaveRef.current;
@@ -2456,19 +2428,20 @@ export function App() {
                       const selectionDelay = `${Math.min(selectedPathDepth ?? 0, 6) * 140 + (node.index % 3) * 38}ms`;
                       const neonSelectionRunners = Array.from({ length: neonSelectionRunnerCount }, (_, runnerIndex) => {
                         const speedSeed = (node.index * 19 + (selectedPathDepth ?? 0) * 11 + runnerIndex * 23) % 37;
-                        const motionSeed = (neonSelectionMotionStep + 1) * 53 + speedSeed * 7 + runnerIndex * 17;
-                        const runnerJitter = pseudoRandomUnit(motionSeed);
-                        const sparkJitter = pseudoRandomUnit(motionSeed + 101);
-                        const runnerDuration = (2.1 + runnerIndex * 0.43 + speedSeed * 0.011) * (0.78 + runnerJitter * 0.46);
-                        const sparkDuration = (1.76 + runnerIndex * 0.37 + speedSeed * 0.009) * (0.82 + sparkJitter * 0.42);
+                        const runnerJitter = pseudoRandomUnit(speedSeed * 31 + runnerIndex * 17 + 7);
+                        const sparkJitter = pseudoRandomUnit(speedSeed * 43 + runnerIndex * 29 + 101);
+                        const phaseJitter = pseudoRandomUnit(speedSeed * 59 + runnerIndex * 37 + 211);
+                        const runnerDuration = 2.28 + runnerIndex * 0.41 + speedSeed * 0.012 + runnerJitter * 0.34;
+                        const sparkDuration = 1.92 + runnerIndex * 0.35 + speedSeed * 0.009 + sparkJitter * 0.28;
                         return {
                           id: runnerIndex + 1,
                           speedJitter: runnerJitter.toFixed(3),
                           style: {
                             "--selection-speed-jitter": runnerJitter.toFixed(3),
-                            "--selection-runner-delay": `${runnerIndex * -520 - speedSeed * 18 - Math.round(runnerJitter * 360)}ms`,
+                            "--selection-phase-jitter": phaseJitter.toFixed(3),
+                            "--selection-runner-delay": `${runnerIndex * -560 - speedSeed * 21 - Math.round(phaseJitter * 420)}ms`,
                             "--selection-runner-duration": `${runnerDuration.toFixed(3)}s`,
-                            "--selection-spark-delay": `${runnerIndex * -390 - speedSeed * 13 - Math.round(sparkJitter * 260)}ms`,
+                            "--selection-spark-delay": `${runnerIndex * -430 - speedSeed * 17 - Math.round(sparkJitter * 340)}ms`,
                             "--selection-spark-duration": `${sparkDuration.toFixed(3)}s`,
                           } as CSSProperties,
                         };
@@ -2503,7 +2476,6 @@ export function App() {
                           <g
                             className="neon-selection-orbit"
                             data-testid="neon-selection-orbit"
-                            data-motion-step={neonSelectionMotionStep}
                             aria-hidden="true"
                           >
                             {layoutMode === "radial" ? (

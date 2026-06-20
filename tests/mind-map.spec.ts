@@ -338,9 +338,11 @@ test("ネオンモードでは選択ノードと配下ノードの外周と接�
     runners.map((runner) => {
       const styles = getComputedStyle(runner);
       return {
+        animationDelay: styles.animationDelay,
         animationName: styles.animationName,
         animationDuration: styles.animationDuration,
         filter: styles.filter,
+        phaseJitter: styles.getPropertyValue("--selection-phase-jitter").trim(),
         speedJitter: styles.getPropertyValue("--selection-speed-jitter").trim(),
         stroke: styles.stroke,
         strokeDasharray: styles.strokeDasharray,
@@ -355,6 +357,7 @@ test("ネオンモードでは選択ノードと配下ノードの外周と接�
     expect(styles.animationName).toBe("neon-selection-runner");
     expect(styles.filter).toContain("255, 128, 28");
     expect(styles.filter).toContain("255, 42, 18");
+    expect(styles.phaseJitter).toMatch(/^[01]\.\d{3}$/);
     expect(styles.speedJitter).toMatch(/^[01]\.\d{3}$/);
     expect(styles.stroke).toContain("255, 96, 24");
     expect(styles.strokeDasharray).not.toBe("none");
@@ -365,6 +368,7 @@ test("ネオンモードでは選択ノードと配下ノードの外周と接�
     sparksList.map((sparks) => {
       const styles = getComputedStyle(sparks);
       return {
+        animationDelay: styles.animationDelay,
         animationName: styles.animationName,
         animationDuration: styles.animationDuration,
         filter: styles.filter,
@@ -384,14 +388,42 @@ test("ネオンモードでは選択ノードと配下ノードの外周と接�
     expect(styles.strokeDasharray).not.toBe("none");
   }
 
-  const initialMotionStep = await page.locator('[data-node-id="research"] .neon-selection-orbit').getAttribute("data-motion-step");
-  expect(initialMotionStep).not.toBeNull();
-  await expect
-    .poll(
-      async () => page.locator('[data-node-id="research"] .neon-selection-orbit').getAttribute("data-motion-step"),
-      { timeout: 4000 },
-    )
-    .not.toBe(initialMotionStep);
+  await expect(page.locator('[data-node-id="research"] .neon-selection-orbit')).not.toHaveAttribute("data-motion-step", /.*/);
+  await page.waitForTimeout(1800);
+  const stableOrbitStyles = await page.locator('[data-node-id="research"] .neon-selection-runner').evaluateAll((runners) =>
+    runners.map((runner) => {
+      const styles = getComputedStyle(runner);
+      return {
+        animationDelay: styles.animationDelay,
+        animationDuration: styles.animationDuration,
+        phaseJitter: styles.getPropertyValue("--selection-phase-jitter").trim(),
+        speedJitter: styles.getPropertyValue("--selection-speed-jitter").trim(),
+      };
+    }),
+  );
+  expect(stableOrbitStyles).toEqual(
+    orbitStyles.map((styles) => ({
+      animationDelay: styles.animationDelay,
+      animationDuration: styles.animationDuration,
+      phaseJitter: styles.phaseJitter,
+      speedJitter: styles.speedJitter,
+    })),
+  );
+  const stableSparkStyles = await page.locator('[data-node-id="research"] .neon-selection-sparks').evaluateAll((sparksList) =>
+    sparksList.map((sparks) => {
+      const styles = getComputedStyle(sparks);
+      return {
+        animationDelay: styles.animationDelay,
+        animationDuration: styles.animationDuration,
+      };
+    }),
+  );
+  expect(stableSparkStyles).toEqual(
+    sparkStyles.map((styles) => ({
+      animationDelay: styles.animationDelay,
+      animationDuration: styles.animationDuration,
+    })),
+  );
 
   const edgeGlowStyles = await page.locator('[data-testid="neon-selection-edge"][data-edge-id="research-persona"] .neon-selection-edge-glow').evaluate((edge) => {
     const styles = getComputedStyle(edge);
