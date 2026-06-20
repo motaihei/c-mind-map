@@ -331,31 +331,58 @@ test("ネオンモードでは選択ノードと配下ノードの外周と接�
   await expect(page.locator('[data-node-id="persona"]')).toHaveAttribute("data-selection-depth", "1");
   await expect(page.locator('[data-node-id="output"] .neon-selection-orbit')).toHaveCount(0);
 
-  const orbitStyles = await page.locator('[data-node-id="research"] .neon-selection-runner').evaluate((runner) => {
-    const styles = getComputedStyle(runner);
-    return {
-      animationName: styles.animationName,
-      stroke: styles.stroke,
-      strokeDasharray: styles.strokeDasharray,
-      strokeWidth: styles.strokeWidth,
-    };
-  });
-  expect(orbitStyles.animationName).toBe("neon-selection-runner");
-  expect(orbitStyles.stroke).toContain("230, 255, 255");
-  expect(orbitStyles.strokeDasharray).not.toBe("none");
-  expect(Number.parseFloat(orbitStyles.strokeWidth)).toBeLessThanOrEqual(1.7);
+  await expect(page.locator('[data-node-id="research"] .neon-selection-runner')).toHaveCount(3);
+  await expect(page.locator('[data-node-id="research"] .neon-selection-sparks')).toHaveCount(3);
 
-  const sparkStyles = await page.locator('[data-node-id="research"] .neon-selection-sparks').evaluate((sparks) => {
-    const styles = getComputedStyle(sparks);
-    return {
-      animationName: styles.animationName,
-      stroke: styles.stroke,
-      strokeDasharray: styles.strokeDasharray,
-    };
-  });
-  expect(sparkStyles.animationName).toBe("neon-selection-sparks");
-  expect(sparkStyles.stroke).toContain("255, 245, 190");
-  expect(sparkStyles.strokeDasharray).not.toBe("none");
+  const orbitStyles = await page.locator('[data-node-id="research"] .neon-selection-runner').evaluateAll((runners) =>
+    runners.map((runner) => {
+      const styles = getComputedStyle(runner);
+      return {
+        animationName: styles.animationName,
+        animationDuration: styles.animationDuration,
+        speedJitter: styles.getPropertyValue("--selection-speed-jitter").trim(),
+        stroke: styles.stroke,
+        strokeDasharray: styles.strokeDasharray,
+        strokeWidth: styles.strokeWidth,
+      };
+    }),
+  );
+  expect(new Set(orbitStyles.map((styles) => styles.animationDuration)).size).toBeGreaterThan(1);
+  expect(new Set(orbitStyles.map((styles) => styles.stroke)).size).toBeGreaterThan(1);
+  for (const styles of orbitStyles) {
+    expect(styles.animationName).toBe("neon-selection-runner");
+    expect(styles.speedJitter).toMatch(/^[01]\.\d{3}$/);
+    expect(styles.stroke).toMatch(/(255, 221, 91|255, 116, 28|255, 57, 29)/);
+    expect(styles.strokeDasharray).not.toBe("none");
+    expect(Number.parseFloat(styles.strokeWidth)).toBeLessThanOrEqual(1.7);
+  }
+
+  const sparkStyles = await page.locator('[data-node-id="research"] .neon-selection-sparks').evaluateAll((sparksList) =>
+    sparksList.map((sparks) => {
+      const styles = getComputedStyle(sparks);
+      return {
+        animationName: styles.animationName,
+        animationDuration: styles.animationDuration,
+        stroke: styles.stroke,
+        strokeDasharray: styles.strokeDasharray,
+      };
+    }),
+  );
+  expect(new Set(sparkStyles.map((styles) => styles.animationDuration)).size).toBeGreaterThan(1);
+  for (const styles of sparkStyles) {
+    expect(styles.animationName).toBe("neon-selection-sparks");
+    expect(styles.stroke).toMatch(/(255, 248, 168|255, 149, 44|255, 86, 48)/);
+    expect(styles.strokeDasharray).not.toBe("none");
+  }
+
+  const initialMotionStep = await page.locator('[data-node-id="research"] .neon-selection-orbit').getAttribute("data-motion-step");
+  expect(initialMotionStep).not.toBeNull();
+  await expect
+    .poll(
+      async () => page.locator('[data-node-id="research"] .neon-selection-orbit').getAttribute("data-motion-step"),
+      { timeout: 4000 },
+    )
+    .not.toBe(initialMotionStep);
 
   const edgeGlowStyles = await page.locator('[data-testid="neon-selection-edge"][data-edge-id="research-persona"] .neon-selection-edge-glow').evaluate((edge) => {
     const styles = getComputedStyle(edge);
@@ -406,8 +433,19 @@ test("ネオンモードでは選択ノードと配下ノードの外周と接�
   expect(completedDescendantStyles.stroke).not.toContain("166, 255, 77");
   expect(completedDescendantStyles.filter).not.toContain("166, 255, 77");
 
+  const completedOrbitStyles = await page.locator('[data-node-id="persona"] .neon-selection-runner').first().evaluate((runner) => {
+    const styles = getComputedStyle(runner);
+    return {
+      stroke: styles.stroke,
+      filter: styles.filter,
+    };
+  });
+  expect(completedOrbitStyles.stroke).toContain("230, 255, 255");
+  expect(completedOrbitStyles.stroke).not.toContain("255, 116, 28");
+  expect(completedOrbitStyles.filter).toContain("40, 239, 255");
+
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const reducedMotionStyles = await page.locator('[data-node-id="research"] .neon-selection-runner').evaluate((runner) => {
+  const reducedMotionStyles = await page.locator('[data-node-id="research"] .neon-selection-runner').first().evaluate((runner) => {
     const styles = getComputedStyle(runner);
     return {
       animationDuration: styles.animationDuration,
@@ -417,7 +455,7 @@ test("ネオンモードでは選択ノードと配下ノードの外周と接�
   expect(reducedMotionStyles.animationDuration).toMatch(/^(0\.01ms|1e-05s)$/);
   expect(reducedMotionStyles.animationIterationCount).toBe("1");
 
-  const reducedSparkStyles = await page.locator('[data-node-id="research"] .neon-selection-sparks').evaluate((sparks) => {
+  const reducedSparkStyles = await page.locator('[data-node-id="research"] .neon-selection-sparks').first().evaluate((sparks) => {
     const styles = getComputedStyle(sparks);
     return {
       animationDuration: styles.animationDuration,

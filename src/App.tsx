@@ -238,6 +238,8 @@ const treeTextX = 20;
 const treeBadgeSize = 12;
 const treeBadgeGap = 3;
 const nodeTextBadgeGap = 5;
+const neonSelectionRunnerCount = 3;
+const neonSelectionMotionIntervalMs = 1250;
 const treeColumnGap = 256;
 const treeRowGap = 60;
 const minWorkbenchWidths: WorkbenchWidths = {
@@ -257,6 +259,11 @@ const defaultDetailPanelCollapsed: DetailPanelCollapsedState = {
 
 function layoutStatusLabel(layoutMode: LayoutMode) {
   return layoutMode === "table" ? "階層表示" : layoutMode;
+}
+
+function pseudoRandomUnit(seed: number) {
+  const value = Math.sin(seed * 12.9898) * 43758.5453;
+  return value - Math.floor(value);
 }
 
 function clampText(value: string, maxLength: number) {
@@ -885,6 +892,8 @@ export function App() {
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => loadPersistedTheme());
   const [neonWaves, setNeonWaves] = useState<NeonWave[]>([]);
   const [neonCompletionPulses, setNeonCompletionPulses] = useState<NeonCompletionPulse[]>([]);
+  const [neonSelectionMotionStep, setNeonSelectionMotionStep] = useState(0);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const viewportLayerRef = useRef<SVGGElement | null>(null);
   const stateRevisionRef = useRef(0);
@@ -1235,6 +1244,31 @@ export function App() {
   useEffect(() => {
     window.localStorage.setItem(themeStorageKey, themeMode);
   }, [themeMode]);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const syncPreference = () => setPrefersReducedMotion(mediaQuery.matches);
+    syncPreference();
+    mediaQuery.addEventListener("change", syncPreference);
+
+    return () => {
+      mediaQuery.removeEventListener("change", syncPreference);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (themeMode !== "neon" || !selectedId || prefersReducedMotion) {
+      return undefined;
+    }
+
+    const intervalId = window.setInterval(() => {
+      setNeonSelectionMotionStep((currentStep) => (currentStep + 1) % 997);
+    }, neonSelectionMotionIntervalMs);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [prefersReducedMotion, selectedId, themeMode]);
 
   useEffect(() => {
     const pendingWave = pendingNeonWaveRef.current;
@@ -2420,6 +2454,25 @@ export function App() {
                       const selectedPathDepth = selectedPathDepths.get(node.id);
                       const isSelectedPathNode = themeMode === "neon" && selectedPathDepth !== undefined;
                       const selectionDelay = `${Math.min(selectedPathDepth ?? 0, 6) * 140 + (node.index % 3) * 38}ms`;
+                      const neonSelectionRunners = Array.from({ length: neonSelectionRunnerCount }, (_, runnerIndex) => {
+                        const speedSeed = (node.index * 19 + (selectedPathDepth ?? 0) * 11 + runnerIndex * 23) % 37;
+                        const motionSeed = (neonSelectionMotionStep + 1) * 53 + speedSeed * 7 + runnerIndex * 17;
+                        const runnerJitter = pseudoRandomUnit(motionSeed);
+                        const sparkJitter = pseudoRandomUnit(motionSeed + 101);
+                        const runnerDuration = (2.1 + runnerIndex * 0.43 + speedSeed * 0.011) * (0.78 + runnerJitter * 0.46);
+                        const sparkDuration = (1.76 + runnerIndex * 0.37 + speedSeed * 0.009) * (0.82 + sparkJitter * 0.42);
+                        return {
+                          id: runnerIndex + 1,
+                          speedJitter: runnerJitter.toFixed(3),
+                          style: {
+                            "--selection-speed-jitter": runnerJitter.toFixed(3),
+                            "--selection-runner-delay": `${runnerIndex * -520 - speedSeed * 18 - Math.round(runnerJitter * 360)}ms`,
+                            "--selection-runner-duration": `${runnerDuration.toFixed(3)}s`,
+                            "--selection-spark-delay": `${runnerIndex * -390 - speedSeed * 13 - Math.round(sparkJitter * 260)}ms`,
+                            "--selection-spark-duration": `${sparkDuration.toFixed(3)}s`,
+                          } as CSSProperties,
+                        };
+                      });
                       return (
                       <g
                         key={node.id}
@@ -2447,7 +2500,12 @@ export function App() {
                           <rect className="node-shape" width={nodeSize.width} height={nodeSize.height} rx="3" />
                         )}
                         {isSelectedPathNode && (
-                          <g className="neon-selection-orbit" data-testid="neon-selection-orbit" aria-hidden="true">
+                          <g
+                            className="neon-selection-orbit"
+                            data-testid="neon-selection-orbit"
+                            data-motion-step={neonSelectionMotionStep}
+                            aria-hidden="true"
+                          >
                             {layoutMode === "radial" ? (
                               <>
                                 <ellipse
@@ -2458,22 +2516,31 @@ export function App() {
                                   ry={nodeSize.height / 2 + 4}
                                   pathLength={100}
                                 />
-                                <ellipse
-                                  className="neon-selection-runner"
-                                  cx={nodeSize.width / 2}
-                                  cy={nodeSize.height / 2}
-                                  rx={nodeSize.width / 2 + 4}
-                                  ry={nodeSize.height / 2 + 4}
-                                  pathLength={100}
-                                />
-                                <ellipse
-                                  className="neon-selection-sparks"
-                                  cx={nodeSize.width / 2}
-                                  cy={nodeSize.height / 2}
-                                  rx={nodeSize.width / 2 + 5.4}
-                                  ry={nodeSize.height / 2 + 5.4}
-                                  pathLength={100}
-                                />
+                                {neonSelectionRunners.map((runner) => (
+                                  <g
+                                    key={runner.id}
+                                    data-orbit-runner={runner.id}
+                                    data-speed-jitter={runner.speedJitter}
+                                    style={runner.style}
+                                  >
+                                    <ellipse
+                                      className="neon-selection-runner"
+                                      cx={nodeSize.width / 2}
+                                      cy={nodeSize.height / 2}
+                                      rx={nodeSize.width / 2 + 4}
+                                      ry={nodeSize.height / 2 + 4}
+                                      pathLength={100}
+                                    />
+                                    <ellipse
+                                      className="neon-selection-sparks"
+                                      cx={nodeSize.width / 2}
+                                      cy={nodeSize.height / 2}
+                                      rx={nodeSize.width / 2 + 5.4}
+                                      ry={nodeSize.height / 2 + 5.4}
+                                      pathLength={100}
+                                    />
+                                  </g>
+                                ))}
                               </>
                             ) : (
                               <>
@@ -2486,24 +2553,33 @@ export function App() {
                                   rx="5"
                                   pathLength={100}
                                 />
-                                <rect
-                                  className="neon-selection-runner"
-                                  x="-3"
-                                  y="-3"
-                                  width={nodeSize.width + 6}
-                                  height={nodeSize.height + 6}
-                                  rx="5"
-                                  pathLength={100}
-                                />
-                                <rect
-                                  className="neon-selection-sparks"
-                                  x="-4.4"
-                                  y="-4.4"
-                                  width={nodeSize.width + 8.8}
-                                  height={nodeSize.height + 8.8}
-                                  rx="6"
-                                  pathLength={100}
-                                />
+                                {neonSelectionRunners.map((runner) => (
+                                  <g
+                                    key={runner.id}
+                                    data-orbit-runner={runner.id}
+                                    data-speed-jitter={runner.speedJitter}
+                                    style={runner.style}
+                                  >
+                                    <rect
+                                      className="neon-selection-runner"
+                                      x="-3"
+                                      y="-3"
+                                      width={nodeSize.width + 6}
+                                      height={nodeSize.height + 6}
+                                      rx="5"
+                                      pathLength={100}
+                                    />
+                                    <rect
+                                      className="neon-selection-sparks"
+                                      x="-4.4"
+                                      y="-4.4"
+                                      width={nodeSize.width + 8.8}
+                                      height={nodeSize.height + 8.8}
+                                      rx="6"
+                                      pathLength={100}
+                                    />
+                                  </g>
+                                ))}
                               </>
                             )}
                           </g>
