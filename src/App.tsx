@@ -142,6 +142,11 @@ type NeonColorSettingKey =
 
 type NeonNumberSettingKey = Exclude<keyof NeonSettings, NeonColorSettingKey>;
 
+type NeonColorPreset = {
+  name: string;
+  color: string;
+};
+
 type ContextMenuState = {
   nodeId: string;
   x: number;
@@ -389,6 +394,20 @@ const defaultNeonSettings: NeonSettings = {
   completedOrbitOpacity: 1,
   completedOrbitSpeed: 1,
 };
+
+const neonColorPresets: NeonColorPreset[] = [
+  { name: "シアン", color: "#28efff" },
+  { name: "エレクトリックブルー", color: "#2f7dff" },
+  { name: "バイオレット", color: "#8f5bff" },
+  { name: "マゼンタ", color: "#ff4fd8" },
+  { name: "ホットピンク", color: "#ff2f87" },
+  { name: "ネオンレッド", color: "#ff1852" },
+  { name: "オレンジ", color: "#ff7a1a" },
+  { name: "アンバー", color: "#ffd35a" },
+  { name: "ライム", color: "#a6ff4d" },
+  { name: "ミント", color: "#66ffd1" },
+  { name: "アイスホワイト", color: "#e6ffff" },
+];
 const defaultDetailPanelCollapsed: DetailPanelCollapsedState = {
   property: false,
   files: false,
@@ -2408,6 +2427,38 @@ export function App() {
   };
   const formatNeonPercent = (value: number) => `${Math.round(value * 100)}%`;
   const formatNeonSpeed = (value: number) => `${value.toFixed(1)}x`;
+  const renderNeonColorSetting = (label: string, key: NeonColorSettingKey, testId: string) => (
+    <div className="neon-color-setting-row">
+      <label className="neon-color-picker-label">
+        <span>色</span>
+        <input
+          type="color"
+          data-testid={testId}
+          value={neonSettings[key]}
+          onChange={(event) => updateNeonSetting(key, event.target.value)}
+        />
+      </label>
+      <div className="neon-color-presets" aria-label={`${label}のプリセット色`}>
+        {neonColorPresets.map((preset) => {
+          const isActive = neonSettings[key] === preset.color;
+
+          return (
+            <button
+              key={preset.color}
+              type="button"
+              className={`neon-color-preset ${isActive ? "active" : ""}`}
+              data-testid={`neon-color-preset-${key}-${preset.color.slice(1)}`}
+              title={`${label}を${preset.name}に変更`}
+              aria-label={`${label}を${preset.name}に変更`}
+              aria-pressed={isActive}
+              style={{ backgroundColor: preset.color }}
+              onClick={() => updateNeonSetting(key, preset.color)}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
 
   return (
     <main
@@ -3325,15 +3376,7 @@ export function App() {
               <div className="neon-settings-grid panel-body">
                 <div className="neon-setting-group">
                   <span className="neon-setting-title">ノード間ライン</span>
-                  <label>
-                    <span>色</span>
-                    <input
-                      type="color"
-                      data-testid="neon-edge-color"
-                      value={neonSettings.edgeColor}
-                      onChange={(event) => updateNeonSetting("edgeColor", event.target.value)}
-                    />
-                  </label>
+                  {renderNeonColorSetting("ノード間ライン", "edgeColor", "neon-edge-color")}
                   <label>
                     <span>明 {formatNeonPercent(neonSettings.edgeBrightness)}</span>
                     <input
@@ -3361,15 +3404,7 @@ export function App() {
                 </div>
                 <div className="neon-setting-group">
                   <span className="neon-setting-title">選択線フロー</span>
-                  <label>
-                    <span>色</span>
-                    <input
-                      type="color"
-                      data-testid="neon-selection-flow-color"
-                      value={neonSettings.selectionFlowColor}
-                      onChange={(event) => updateNeonSetting("selectionFlowColor", event.target.value)}
-                    />
-                  </label>
+                  {renderNeonColorSetting("選択線フロー", "selectionFlowColor", "neon-selection-flow-color")}
                   <label>
                     <span>明 {formatNeonPercent(neonSettings.selectionFlowBrightness)}</span>
                     <input
@@ -3397,15 +3432,7 @@ export function App() {
                 </div>
                 <div className="neon-setting-group">
                   <span className="neon-setting-title">未完了巡回線</span>
-                  <label>
-                    <span>色</span>
-                    <input
-                      type="color"
-                      data-testid="neon-incomplete-orbit-color"
-                      value={neonSettings.incompleteOrbitColor}
-                      onChange={(event) => updateNeonSetting("incompleteOrbitColor", event.target.value)}
-                    />
-                  </label>
+                  {renderNeonColorSetting("未完了巡回線", "incompleteOrbitColor", "neon-incomplete-orbit-color")}
                   <label>
                     <span>明 {formatNeonPercent(neonSettings.incompleteOrbitBrightness)}</span>
                     <input
@@ -3445,15 +3472,7 @@ export function App() {
                 </div>
                 <div className="neon-setting-group">
                   <span className="neon-setting-title">完了巡回線</span>
-                  <label>
-                    <span>色</span>
-                    <input
-                      type="color"
-                      data-testid="neon-completed-orbit-color"
-                      value={neonSettings.completedOrbitColor}
-                      onChange={(event) => updateNeonSetting("completedOrbitColor", event.target.value)}
-                    />
-                  </label>
+                  {renderNeonColorSetting("完了巡回線", "completedOrbitColor", "neon-completed-orbit-color")}
                   <label>
                     <span>明 {formatNeonPercent(neonSettings.completedOrbitBrightness)}</span>
                     <input

@@ -1006,6 +1006,47 @@ button {
   font-size: 11px;
 }
 
+.neon-color-setting-row {
+  display: grid;
+  grid-template-columns: 44px 38px minmax(0, 1fr);
+  align-items: center;
+  gap: 5px;
+}
+
+.neon-settings-grid .neon-color-picker-label {
+  display: contents;
+}
+
+.neon-color-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15px, 1fr));
+  gap: 3px;
+  min-width: 0;
+}
+
+.neon-color-preset {
+  width: 100%;
+  min-width: 15px;
+  height: 15px;
+  border: 1px solid rgba(64, 78, 92, 0.56);
+  border-radius: 4px;
+  padding: 0;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.38), 0 1px 2px rgba(27, 39, 52, 0.18);
+  cursor: pointer;
+}
+
+.neon-color-preset:hover,
+.neon-color-preset:focus-visible {
+  border-color: #4f7da8;
+  outline: 1px solid #4f7da8;
+  outline-offset: 1px;
+}
+
+.neon-color-preset.active {
+  border-color: #1f2933;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.82), 0 0 0 1px rgba(31, 41, 51, 0.3);
+}
+
 .property-grid label span,
 .neon-settings-grid label span {
   padding-top: 4px;
@@ -1474,6 +1515,7 @@ th {
 .app-shell.theme-dark .modal-header span,
 .app-shell.theme-dark .archive-note,
 .app-shell.theme-dark .property-grid label span,
+.app-shell.theme-dark .neon-settings-grid label span,
 .app-shell.theme-dark .tree-grid small {
   color: var(--dark-muted);
 }
@@ -1551,6 +1593,7 @@ th {
 .app-shell.theme-dark .property-grid input,
 .app-shell.theme-dark .property-grid select,
 .app-shell.theme-dark .property-grid textarea,
+.app-shell.theme-dark .neon-settings-grid input,
 .app-shell.theme-dark .table-task-toggle {
   border-color: var(--dark-border-strong);
   background: var(--dark-control);
@@ -1592,6 +1635,7 @@ th {
 
 .app-shell.theme-dark .panel-section.property-section,
 .app-shell.theme-dark .property-grid,
+.app-shell.theme-dark .neon-settings-grid,
 .app-shell.theme-dark .root-manager-actions,
 .app-shell.theme-dark .context-menu {
   background: var(--dark-panel-alt);
@@ -1673,6 +1717,7 @@ th {
 .app-shell.theme-dark .property-grid input:focus,
 .app-shell.theme-dark .property-grid select:focus,
 .app-shell.theme-dark .property-grid textarea:focus,
+.app-shell.theme-dark .neon-settings-grid input:focus,
 .app-shell.theme-dark .notes-panel textarea:focus {
   border-color: var(--dark-selected-border);
   outline-color: var(--dark-selected-border);
@@ -1693,6 +1738,22 @@ th {
 .app-shell.theme-dark .row-actions button {
   border-color: var(--dark-border-strong);
   background: var(--dark-control-alt);
+}
+
+.app-shell.theme-dark .neon-color-preset {
+  border-color: rgba(170, 183, 198, 0.44);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.26), 0 1px 3px rgba(0, 0, 0, 0.36);
+}
+
+.app-shell.theme-dark .neon-color-preset:hover,
+.app-shell.theme-dark .neon-color-preset:focus-visible {
+  border-color: var(--dark-selected-border);
+  outline-color: var(--dark-selected-border);
+}
+
+.app-shell.theme-dark .neon-color-preset.active {
+  border-color: var(--dark-text);
+  box-shadow: inset 0 0 0 2px rgba(20, 23, 27, 0.68), 0 0 0 1px rgba(230, 237, 245, 0.38);
 }
 
 .app-shell.theme-dark .property-actions button:disabled,
@@ -2023,6 +2084,26 @@ th {
   border-color: var(--settings-range-thumb-border);
   background: linear-gradient(180deg, var(--settings-range-thumb-start), var(--settings-range-thumb-end));
   box-shadow: var(--settings-range-thumb-glow);
+}
+
+.app-shell.theme-neon .neon-color-preset {
+  border-color: rgba(92, 251, 255, 0.36);
+  box-shadow: inset 0 0 0 1px rgba(230, 255, 255, 0.22), 0 0 5px rgba(40, 239, 255, 0.12);
+}
+
+.app-shell.theme-neon .neon-color-preset:hover,
+.app-shell.theme-neon .neon-color-preset:focus-visible {
+  border-color: var(--neon-border-strong);
+  outline-color: var(--neon-cyan);
+  box-shadow: inset 0 0 0 1px rgba(230, 255, 255, 0.34), 0 0 8px rgba(40, 239, 255, 0.28);
+}
+
+.app-shell.theme-neon .neon-color-preset.active {
+  border-color: var(--neon-text);
+  box-shadow:
+    inset 0 0 0 2px rgba(3, 7, 14, 0.72),
+    0 0 0 1px rgba(230, 255, 255, 0.26),
+    0 0 8px rgba(40, 239, 255, 0.2);
 }
 
 .app-shell.theme-neon .search-box input::placeholder,
