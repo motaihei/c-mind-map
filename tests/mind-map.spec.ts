@@ -1,0 +1,1337 @@
+import { expect, test } from "@playwright/test";
+
+async function visibleNodeCount(page: import("@playwright/test").Page) {
+  return page.evaluate(() => {
+    const canvasFrame = document.querySelector('[data-testid="canvas-frame"]');
+    const canvasRect = canvasFrame?.getBoundingClientRect();
+    if (!canvasRect) {
+      return 0;
+    }
+
+    return Array.from(document.querySelectorAll(".map-node")).filter((node) => {
+      const rect = node.getBoundingClientRect();
+      return (
+        rect.right > canvasRect.left &&
+        rect.left < canvasRect.right &&
+        rect.bottom > canvasRect.top &&
+        rect.top < canvasRect.bottom
+      );
+    }).length;
+  });
+}
+
+async function waitForStateSaved(page: import("@playwright/test").Page) {
+  await expect(page.getByTestId("status-bar")).toContainText(/DB: (saved|synced)/);
+}
+
+async function readSharedState(page: import("@playwright/test").Page) {
+  const response = await page.request.get("http://127.0.0.1:5174/state");
+  const payload = await response.json();
+  return payload.state;
+}
+
+function findNodeInState(node: any, nodeId: string): any {
+  if (node.id === nodeId) {
+    return node;
+  }
+
+  for (const child of node.children ?? []) {
+    const found = findNodeInState(child, nodeId);
+    if (found) {
+      return found;
+    }
+  }
+
+  return undefined;
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.request.post("http://127.0.0.1:5174/reset").catch(() => undefined);
+  await page.addInitScript(() => {
+    if (!window.sessionStorage.getItem("__c_mind_map_e2e_ready")) {
+      window.localStorage.clear();
+      window.sessionStorage.setItem("__c_mind_map_e2e_ready", "true");
+    }
+    window.cMindMap = {
+      chooseFile: async () => [
+        { path: "C:\\tmp\\sample.txt", name: "sample.txt" },
+        { path: "C:\\tmp\\notes.md", name: "notes.md" },
+      ],
+      chooseFolder: async () => [
+        { path: "C:\\tmp\\project", name: "project" },
+      ],
+      openFile: async (filePath: string) => {
+        window.__openedFilePath = filePath;
+        return { ok: true };
+      },
+      showInFolder: async (filePath: string) => {
+        window.__shownFilePath = filePath;
+        return { ok: true };
+      },
+      openUrl: async (url: string) => {
+        window.__openedUrl = url;
+        return { ok: true };
+      },
+      exportMarkdown: async (fileName: string, content: string) => {
+        window.__exportedMarkdown = { fileName, content };
+        return { ok: true, path: `C:\\tmp\\${fileName}`, name: fileName };
+      },
+    };
+  });
+  await page.goto("/");
+});
+
+test("初期表示で業務アプリ型レイアウトとツリーマップが表示される", async ({ page }) => {
+  await expect(page.getByTestId("tool-bar")).toBeVisible();
+  await expect(page.getByTestId("outline-pane")).toBeVisible();
+  await expect(page.getByTestId("property-pane")).toBeVisible();
+  await expect(page.getByTestId("mind-map")).toBeVisible();
+  await expect(page.locator(".map-node")).toHaveCount(14);
+  await expect(page.getByTestId("status-bar")).toContainText("Layout: tree");
+
+  const rootBox = await page.locator('[data-node-id="root"]').boundingBox();
+  const childBox = await page.locator('[data-node-id="research"]').boundingBox();
+
+  expect(rootBox).not.toBeNull();
+  expect(childBox).not.toBeNull();
+  expect(childBox!.x).toBeGreaterThan(rootBox!.x);
+  expect(Math.abs(childBox!.y - rootBox!.y)).toBeLessThan(1);
+});
+
+test("ダークモードへ切り替えると再読み込み後もテーマとキャンバス表示が維持される", async ({ page }) => {
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "light");
+  await page.screenshot({ path: "output/playwright/light-mode.png", fullPage: true });
+
+  await page.getByTestId("toggle-theme").click();
+
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByTestId("toggle-theme")).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => page.evaluate(() => window.localStorage.getItem("c-mind-map:theme:v1"))).toBe("dark");
+
+  const darkCanvasStyles = await page.evaluate(() => {
+    const canvasFrame = document.querySelector('[data-testid="canvas-frame"]');
+    const nodeShape = document.querySelector(".map-node .node-shape");
+    const edge = document.querySelector(".edges path");
+    return {
+      canvasBackground: canvasFrame ? getComputedStyle(canvasFrame).backgroundColor : "",
+      nodeFill: nodeShape ? getComputedStyle(nodeShape).fill : "",
+      edgeStroke: edge ? getComputedStyle(edge).stroke : "",
+    };
+  });
+
+  expect(darkCanvasStyles.canvasBackground).not.toBe("rgb(248, 249, 251)");
+  expect(darkCanvasStyles.nodeFill).not.toBe("rgb(244, 245, 246)");
+  expect(darkCanvasStyles.edgeStroke).not.toBe("rgb(102, 116, 133)");
+  await expect(page.locator(".map-node")).toHaveCount(14);
+  await page.screenshot({ path: "output/playwright/dark-mode.png", fullPage: true });
+
+  await page.reload();
+
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByTestId("toggle-theme")).toHaveAttribute("title", "ライトモードに切り替え");
+  await expect(page.locator(".map-node")).toHaveCount(14);
+});
+
+test("ツリー表示では長いノードテキストが右側バッジと重ならない", async ({ page }) => {
+  const attachmentNode = page.locator('[data-node-id="attachment-samples"]');
+  await attachmentNode.click();
+  await page.getByTestId("property-name").fill("紐づきファイルサンプルの長い名称確認");
+  await page.getByTestId("property-detail").fill("説明書きが長い場合でも添付バッジの手前で省略される確認");
+
+  const textFit = await page.evaluate(() => {
+    const node = document.querySelector('[data-node-id="attachment-samples"]');
+    const label = node?.querySelector(".node-label")?.getBoundingClientRect();
+    const detail = node?.querySelector(".node-detail")?.getBoundingClientRect();
+    const attachment = node?.querySelector(".attachment-badge")?.getBoundingClientRect();
+    const labelText = node?.querySelector(".node-label")?.textContent ?? "";
+    const detailText = node?.querySelector(".node-detail")?.textContent ?? "";
+
+    const overlaps = (first: DOMRect, second: DOMRect) =>
+      !(first.right <= second.left || second.right <= first.left || first.bottom <= second.top || second.bottom <= first.top);
+
+    return {
+      found: Boolean(node && label && detail && attachment),
+      labelText,
+      detailText,
+      labelBeforeAttachment: Boolean(label && attachment && label.right <= attachment.left - 1),
+      detailBeforeAttachment: Boolean(detail && attachment && detail.right <= attachment.left - 1),
+      labelOverlapsAttachment: Boolean(label && attachment && overlaps(label, attachment)),
+      detailOverlapsAttachment: Boolean(detail && attachment && overlaps(detail, attachment)),
+    };
+  });
+
+  expect(textFit).toEqual(
+    expect.objectContaining({
+      found: true,
+      labelBeforeAttachment: true,
+      detailBeforeAttachment: true,
+      labelOverlapsAttachment: false,
+      detailOverlapsAttachment: false,
+    }),
+  );
+  expect(textFit.labelText).toContain("...");
+  expect(textFit.detailText).toContain("...");
+
+  await page.screenshot({ path: "output/playwright/tree-node-text-overlap.png", fullPage: true });
+});
+
+test("配下ノード一覧の行クリックで該当ノードへ選択が移る", async ({ page }) => {
+  const childRow = page
+    .getByTestId("child-node-list")
+    .locator('[data-testid="child-node-row"][data-child-node-id="research"]');
+
+  await expect(childRow).toContainText("調査");
+  await childRow.click();
+
+  await expect(page.getByTestId("property-name")).toHaveValue("調査");
+  await expect(page.getByText("選択: 調査")).toBeVisible();
+  await expect(page.locator('.map-node[data-node-id="research"]')).toHaveClass(/selected/);
+  await expect(page.locator('[data-outline-node-id="research"]')).toHaveClass(/selected/);
+  await expect(page.getByTestId("child-node-list").locator('[data-testid="child-node-row"]')).toHaveCount(2);
+});
+
+test("折りたたみ中の親の配下ノード一覧から子ノードへ移動するとキャンバスにも表示される", async ({ page }) => {
+  await page.locator('[data-node-id="research"]').click();
+  await page.locator('[data-node-id="research"]').click({ button: "right" });
+  await page.getByTestId("context-toggle-collapse").click();
+
+  await expect(page.locator('[data-node-id="persona"]')).toHaveCount(0);
+
+  const childRow = page
+    .getByTestId("child-node-list")
+    .locator('[data-testid="child-node-row"][data-child-node-id="persona"]');
+
+  await expect(childRow).toContainText("利用者像");
+  await childRow.click();
+
+  await expect(page.locator('.map-node[data-node-id="research"]')).not.toHaveClass(/collapsed/);
+  await expect(page.locator('.map-node[data-node-id="persona"]')).toHaveCount(1);
+  await expect(page.locator('.map-node[data-node-id="persona"]')).toHaveClass(/selected/);
+  await expect(page.locator('[data-outline-node-id="persona"]')).toHaveClass(/selected/);
+  await expect(page.getByTestId("property-name")).toHaveValue("利用者像");
+  await expect(page.getByText("選択: 利用者像")).toBeVisible();
+});
+
+test("初期サンプルマップに紐づきファイル付きノードが表示される", async ({ page }) => {
+  await page.locator('[data-node-id="attachment-samples"]').click();
+
+  await expect(page.getByText("選択: 紐づきファイルサンプル")).toBeVisible();
+  await expect(page.getByTestId("attached-file-row")).toHaveCount(4);
+  await expect(page.getByTestId("attached-file-list")).toContainText("添付サンプル.md");
+  await expect(page.getByTestId("attached-file-list")).toContainText("添付サンプル.txt");
+  await expect(page.getByTestId("attached-file-list")).toContainText("添付サンプル.xlsx");
+  await expect(page.getByTestId("attached-file-list")).toContainText("添付サンプル.bin");
+  await expect(page.locator('[data-file-path="サンプル/添付サンプル.xlsx"]')).toContainText("ファイル");
+});
+
+test("共有SQLiteストア経由で別画面の編集状態がリアルタイム反映される", async ({ page, context }) => {
+  const secondPage = await context.newPage();
+  await secondPage.goto("/");
+
+  await expect(page.getByTestId("status-bar")).toContainText("Nodes: 14");
+  await expect(secondPage.getByTestId("status-bar")).toContainText("Nodes: 14");
+
+  await page.getByTestId("tool-bar").getByTitle("子ノード追加").click();
+
+  await expect(page.getByTestId("status-bar")).toContainText("Nodes: 15");
+  await expect(secondPage.getByTestId("status-bar")).toContainText("Nodes: 15");
+  await expect(secondPage.locator('[data-outline-node-id="custom-1"]')).toContainText("新規ノード 1");
+
+  await secondPage.close();
+});
+
+test("右下ツリー表示では親と配下の第一ノードが水平に並ぶ", async ({ page }) => {
+  const rootBox = await page.locator('[data-node-id="root"]').boundingBox();
+  const researchBox = await page.locator('[data-node-id="research"]').boundingBox();
+  const personaBox = await page.locator('[data-node-id="persona"]').boundingBox();
+  const sceneBox = await page.locator('[data-node-id="scene"]').boundingBox();
+
+  expect(rootBox).not.toBeNull();
+  expect(researchBox).not.toBeNull();
+  expect(personaBox).not.toBeNull();
+  expect(sceneBox).not.toBeNull();
+  expect(Math.abs(researchBox!.y - rootBox!.y)).toBeLessThan(1);
+  expect(Math.abs(personaBox!.y - researchBox!.y)).toBeLessThan(1);
+  const horizontalGap = researchBox!.x - (rootBox!.x + rootBox!.width);
+  expect(horizontalGap).toBeGreaterThanOrEqual(32);
+  expect(horizontalGap).toBeLessThanOrEqual(40);
+  expect(sceneBox!.y).toBeGreaterThan(personaBox!.y);
+});
+
+test("右下ツリー表示ではエッジが親子ノードの外枠につながる", async ({ page }) => {
+  const rootTransform = await page.locator('[data-node-id="root"]').getAttribute("transform");
+  const researchTransform = await page.locator('[data-node-id="research"]').getAttribute("transform");
+  const edgePath = await page.locator(".edges path").first().getAttribute("d");
+
+  expect(rootTransform).not.toBeNull();
+  expect(researchTransform).not.toBeNull();
+  expect(edgePath).not.toBeNull();
+
+  const rootMatch = rootTransform!.match(/translate\(([-\d.]+),\s*([-\d.]+)\)/);
+  const researchMatch = researchTransform!.match(/translate\(([-\d.]+),\s*([-\d.]+)\)/);
+  const edgeMatch = edgePath!.match(/^M ([-\d.]+) ([-\d.]+) H ([-\d.]+) V ([-\d.]+) H ([-\d.]+)$/);
+
+  expect(rootMatch).not.toBeNull();
+  expect(researchMatch).not.toBeNull();
+  expect(edgeMatch).not.toBeNull();
+
+  const rootRightX = Number(rootMatch![1]) + 124;
+  const rootCenterY = Number(rootMatch![2]) + 18;
+  const researchLeftX = Number(researchMatch![1]);
+  const researchCenterY = Number(researchMatch![2]) + 18;
+
+  expect(Number(edgeMatch![1])).toBeCloseTo(rootRightX, 5);
+  expect(Number(edgeMatch![2])).toBeCloseTo(rootCenterY, 5);
+  expect(Number(edgeMatch![4])).toBeCloseTo(researchCenterY, 5);
+  expect(Number(edgeMatch![5])).toBeCloseTo(researchLeftX, 5);
+});
+
+test("右下ツリー表示ではルートノードがグリッド角に合う", async ({ page }) => {
+  const rootTransform = await page.locator('[data-node-id="root"]').getAttribute("transform");
+  const match = rootTransform?.match(/translate\(([-\d.]+),\s*([-\d.]+)\)/);
+
+  expect(match).not.toBeNull();
+  const rootX = Number(match![1]);
+  const rootY = Number(match![2]);
+
+  expect(rootX % 20).toBe(0);
+  expect(rootY % 20).toBe(0);
+});
+
+test("ツリー初期表示ではルートノードがキャンバス左上に余白付きで表示される", async ({ page }) => {
+  const canvasBox = await page.getByTestId("canvas-frame").boundingBox();
+  const rootBox = await page.locator('[data-node-id="root"]').boundingBox();
+
+  expect(canvasBox).not.toBeNull();
+  expect(rootBox).not.toBeNull();
+
+  const leftGap = rootBox!.x - canvasBox!.x;
+  const topGap = rootBox!.y - canvasBox!.y;
+
+  expect(leftGap).toBeGreaterThanOrEqual(20);
+  expect(leftGap).toBeLessThanOrEqual(90);
+  expect(topGap).toBeGreaterThanOrEqual(20);
+  expect(topGap).toBeLessThanOrEqual(90);
+});
+
+test("ルートノード単位でタブを追加して独立管理できる", async ({ page }) => {
+  await expect(page.getByTestId("root-tab")).toHaveCount(1);
+  await page.getByTestId("add-root-tab").click();
+
+  await expect(page.getByTestId("root-tab")).toHaveCount(2);
+  await expect(page.getByTestId("status-bar")).toContainText("Nodes: 1");
+  await expect(page.locator('[data-node-id="root-2"]')).toHaveCount(1);
+  await expect(page.getByText("選択: 新しい構想 2")).toBeVisible();
+
+  await page.locator('[data-node-id="root-2"]').click({ button: "right" });
+  await page.getByTestId("context-add-child").click();
+  await expect(page.locator(".map-node")).toHaveCount(2);
+  await expect(page.getByTestId("status-bar")).toContainText("Nodes: 2");
+
+  await page.locator('[data-map-id="map-1"]').click();
+  await expect(page.locator(".map-node")).toHaveCount(14);
+  await expect(page.locator('[data-node-id="root"]')).toHaveCount(1);
+
+  await page.locator('[data-map-id="map-2"]').click();
+  await expect(page.locator(".map-node")).toHaveCount(2);
+  await expect(page.locator('[data-node-id="root-2"]')).toHaveCount(1);
+});
+
+test("ルートタブは右クリックメニューから名称変更できる", async ({ page }) => {
+  page.on("dialog", async (dialog) => {
+    expect(dialog.type()).toBe("prompt");
+    await dialog.accept("運用タスク");
+  });
+
+  await page.getByTestId("root-tab").first().click({ button: "right" });
+  await expect(page.getByTestId("root-tab-context-menu")).toBeVisible();
+  await page.getByTestId("root-tab-rename").click();
+
+  await expect(page.getByTestId("root-tab").first()).toContainText("運用タスク");
+  await expect(page.getByText("選択: 運用タスク")).toBeVisible();
+  await expect(page.locator('[data-node-id="root"] .node-label')).toContainText("運用タスク");
+
+  await waitForStateSaved(page);
+  await page.reload();
+
+  await expect(page.getByTestId("root-tab").first()).toContainText("運用タスク");
+  await expect(page.getByText("選択: 運用タスク")).toBeVisible();
+});
+
+test("ルートタブはバツボタンと右クリックメニューから閉じられる", async ({ page }) => {
+  await page.getByTestId("add-root-tab").click();
+  await page.getByTestId("add-root-tab").click();
+
+  await expect(page.getByTestId("root-tab")).toHaveCount(3);
+  await expect(page.locator('[data-node-id="root-3"]')).toHaveCount(1);
+
+  await page.getByTestId("root-tab-close").nth(2).click();
+
+  await expect(page.getByTestId("root-tab")).toHaveCount(2);
+  await expect(page.locator('[data-node-id="root-3"]')).toHaveCount(0);
+  await expect(page.locator('[data-node-id="root-2"]')).toHaveCount(1);
+
+  await page.getByTestId("root-tab").first().click({ button: "right" });
+  await expect(page.getByTestId("root-tab-context-menu")).toBeVisible();
+  await page.getByTestId("root-tab-close-menu").click();
+
+  await expect(page.getByTestId("root-tab")).toHaveCount(1);
+  await expect(page.locator('[data-node-id="root-2"]')).toHaveCount(1);
+
+  await page.getByTestId("root-tab").first().click({ button: "right" });
+  await expect(page.getByTestId("root-tab-close-menu")).toBeDisabled();
+});
+
+test("閉じたルートタブはアーカイブ管理から復元または完全削除できる", async ({ page }) => {
+  await page.getByTestId("add-root-tab").click();
+  await expect(page.getByTestId("root-tab")).toHaveCount(2);
+
+  await page.getByTestId("root-tab-close").nth(1).click();
+  await expect(page.getByTestId("root-tab")).toHaveCount(1);
+  await expect(page.locator('[data-node-id="root-2"]')).toHaveCount(0);
+
+  await page.getByTestId("open-archive-manager").click();
+  await expect(page.getByTestId("archive-manager-modal")).toBeVisible();
+  await expect(page.getByTestId("archive-manager-row")).toHaveCount(1);
+  await expect(page.getByTestId("archive-manager-row")).toContainText("新しい構想 2");
+
+  await page.getByTestId("archive-manager-restore").click();
+  await expect(page.getByTestId("archive-manager-modal")).toHaveCount(0);
+  await expect(page.getByTestId("root-tab")).toHaveCount(2);
+  await expect(page.locator('[data-node-id="root-2"]')).toHaveCount(1);
+
+  await page.getByTestId("root-tab-close").nth(1).click();
+  await page.getByTestId("open-archive-manager").click();
+  page.once("dialog", async (dialog) => {
+    expect(dialog.message()).toBe("新しい構想 2 を完全に削除しますか？");
+    await dialog.accept();
+  });
+  await page.getByTestId("archive-manager-delete").click();
+  await expect(page.getByTestId("archive-manager-row")).toHaveCount(0);
+  await expect(page.getByTestId("archive-manager-empty")).toBeVisible();
+  await page.getByTestId("close-archive-manager").click();
+
+  await page.getByTestId("open-archive-manager").click();
+  await expect(page.getByTestId("archive-manager-empty")).toBeVisible();
+});
+
+test("モーダルウィンドウでルートノードを管理できる", async ({ page }) => {
+  await page.getByTestId("open-root-manager").click();
+  await expect(page.getByTestId("root-manager-modal")).toBeVisible();
+  await expect(page.getByTestId("root-manager-row")).toHaveCount(1);
+  await expect(page.getByTestId("root-manager-close")).toBeDisabled();
+
+  await page.getByTestId("root-manager-add").click();
+  await expect(page.getByTestId("root-manager-row")).toHaveCount(2);
+  await expect(page.getByTestId("root-tab")).toHaveCount(2);
+
+  const firstRow = page.getByTestId("root-manager-row").first();
+  await firstRow.getByTestId("root-manager-select").click();
+  await expect(firstRow).toHaveClass(/active/);
+  await expect(page.locator('[data-node-id="root"]')).toHaveCount(1);
+
+  page.once("dialog", async (dialog) => {
+    expect(dialog.message()).toBe("ルートタブ名");
+    await dialog.accept("管理対象");
+  });
+  await firstRow.getByTestId("root-manager-rename").click();
+  await expect(firstRow).toContainText("管理対象");
+  await expect(page.getByTestId("root-tab").first()).toContainText("管理対象");
+
+  await page.getByTestId("root-manager-row").nth(1).getByTestId("root-manager-close").click();
+  await expect(page.getByTestId("root-manager-row")).toHaveCount(1);
+  await expect(page.getByTestId("root-manager-close")).toBeDisabled();
+
+  await page.getByTestId("close-root-manager").click();
+  await expect(page.getByTestId("root-manager-modal")).toHaveCount(0);
+});
+
+test("管理とアーカイブのタブは右端に寄せて表示される", async ({ page }) => {
+  await page.getByTestId("add-root-tab").click();
+
+  const tabsBox = await page.getByTestId("root-tabs").boundingBox();
+  const addBox = await page.getByTestId("add-root-tab").boundingBox();
+  const managerBox = await page.getByTestId("open-root-manager").boundingBox();
+  const archiveBox = await page.getByTestId("open-archive-manager").boundingBox();
+
+  expect(tabsBox).not.toBeNull();
+  expect(addBox).not.toBeNull();
+  expect(managerBox).not.toBeNull();
+  expect(archiveBox).not.toBeNull();
+  expect(managerBox!.x).toBeGreaterThan(addBox!.x + addBox!.width + 40);
+  expect(archiveBox!.x).toBeGreaterThan(managerBox!.x + managerBox!.width - 1);
+  expect(archiveBox!.x + archiveBox!.width).toBeGreaterThan(tabsBox!.x + tabsBox!.width - 150);
+});
+
+test("キャンバスの空白を左クリックするとノード選択を解除できる", async ({ page }) => {
+  await page.locator('[data-node-id="research"]').click();
+  await expect(page.locator('[data-node-id="research"]')).toHaveClass(/selected/);
+  await expect(page.getByText("選択: 調査")).toBeVisible();
+
+  const canvasBox = await page.getByTestId("mind-map").boundingBox();
+  expect(canvasBox).not.toBeNull();
+  await page.mouse.click(canvasBox!.x + 20, canvasBox!.y + 20);
+
+  await expect(page.locator('[data-node-id="research"]')).not.toHaveClass(/selected/);
+  await expect(page.getByText("選択: なし")).toBeVisible();
+});
+
+test("ノード未選択時はプロパティ欄が空欄で編集できない", async ({ page }) => {
+  const canvasBox = await page.getByTestId("mind-map").boundingBox();
+  expect(canvasBox).not.toBeNull();
+  await page.mouse.click(canvasBox!.x + 20, canvasBox!.y + 20);
+
+  const propertyFields = page.locator(".property-grid input, .property-grid textarea, .property-grid select");
+  await expect(propertyFields).toHaveCount(6);
+
+  for (let index = 0; index < 6; index += 1) {
+    await expect(propertyFields.nth(index)).toBeDisabled();
+    await expect(propertyFields.nth(index)).toHaveValue("");
+  }
+});
+
+test("プロパティパネルの編集欄はクリック時に編集カーソルを表示して直接編集できる", async ({ page }) => {
+  await page.locator('[data-node-id="research"]').click();
+
+  const nameInput = page.getByTestId("property-name");
+  const detailInput = page.getByTestId("property-detail");
+
+  await nameInput.click();
+  await expect(nameInput).toBeFocused();
+  await expect(nameInput).toHaveCSS("cursor", "text");
+  await expect(nameInput).not.toHaveCSS("caret-color", "rgba(0, 0, 0, 0)");
+
+  await nameInput.fill("調査タスク");
+  await expect(page.locator('[data-node-id="research"] .node-label')).toContainText("調査タスク");
+
+  await detailInput.click();
+  await expect(detailInput).toBeFocused();
+  await expect(detailInput).toHaveCSS("cursor", "text");
+  await expect(detailInput).not.toHaveCSS("caret-color", "rgba(0, 0, 0, 0)");
+
+  await detailInput.fill("利用者調査を進める");
+  await expect(page.locator('[data-node-id="research"] .node-detail')).toContainText("利用者調査を進める");
+});
+
+test("ノード検索に該当するタブとノードが優しくハイライトされる", async ({ page }) => {
+  await expect(page.getByTestId("clear-search")).toBeDisabled();
+  await page.getByLabel("検索").fill("利用者");
+  await expect(page.getByTestId("clear-search")).toBeEnabled();
+
+  await expect(page.getByTestId("root-tab").first()).toHaveClass(/search-hit/);
+  await expect(page.locator('[data-outline-node-id="research"]')).toHaveClass(/search-hit/);
+  await expect(page.locator('[data-outline-node-id="persona"]')).toHaveClass(/search-hit/);
+  await expect(page.locator('[data-node-id="research"]')).toHaveClass(/search-hit/);
+  await expect(page.locator('[data-node-id="persona"]')).toHaveClass(/search-hit/);
+  await expect(page.locator('[data-node-id="output"]')).not.toHaveClass(/search-hit/);
+
+  await page.getByTestId("layout-table").click();
+  await expect(page.locator('[data-testid="table-node-row"][data-node-id="research"]')).toHaveClass(/search-hit/);
+  await expect(page.locator('[data-testid="table-node-row"][data-node-id="persona"]')).toHaveClass(/search-hit/);
+  await expect(page.locator('[data-testid="table-node-row"][data-node-id="output"]')).not.toHaveClass(/search-hit/);
+
+  await page.getByTestId("clear-search").click();
+  await expect(page.getByLabel("検索")).toHaveValue("");
+  await expect(page.getByTestId("clear-search")).toBeDisabled();
+  await expect(page.getByTestId("root-tab").first()).not.toHaveClass(/search-hit/);
+  await expect(page.locator('[data-testid="table-node-row"][data-node-id="research"]')).not.toHaveClass(/search-hit/);
+});
+
+test("右下ツリー表示、放射状表示、ツリー一覧を切り替えられる", async ({ page }) => {
+  await page.getByTestId("layout-radial").click();
+  await expect(page.getByTestId("status-bar")).toContainText("Layout: radial");
+  await expect(page.locator(".mind-map.radial")).toBeVisible();
+
+  await expect(page.getByTestId("layout-table")).toHaveText(/階層表示/);
+  await expect(page.getByTestId("layout-table")).toHaveAttribute("title", "階層表示");
+  await page.getByTestId("layout-table").click();
+  await expect(page.getByTestId("status-bar")).toContainText("Layout: 階層表示");
+  await expect(page.getByTestId("status-bar")).not.toContainText("Layout: table");
+  await expect(page.getByTestId("table-view")).toBeVisible();
+  await expect(page.locator(".canvas-header strong")).toHaveText("ツリー一覧");
+  await expect(page.getByTestId("table-node-row")).toHaveCount(14);
+  await expect(page.getByTestId("table-view")).toContainText("調査");
+  await expect(page.getByTestId("table-view")).toContainText("右下ツリー");
+  await expect(page.getByTestId("table-view").locator("thead th").first()).toHaveText("名称");
+
+  await page.getByTestId("layout-tree").click();
+  await expect(page.getByTestId("status-bar")).toContainText("Layout: tree");
+  await expect(page.locator(".mind-map.tree")).toBeVisible();
+});
+
+test("放射状表示では楕円ノードと曲線エッジで表示される", async ({ page }) => {
+  await page.getByTestId("layout-radial").click();
+
+  await expect(page.locator('[data-node-id="root"] ellipse.node-shape')).toBeVisible();
+  await expect(page.locator('[data-node-id="research"] ellipse.node-shape')).toBeVisible();
+  await expect(page.locator('[data-node-id="root"] rect.node-shape')).toHaveCount(0);
+
+  const radialEdgePath = await page.locator(".edges path").first().getAttribute("d");
+  expect(radialEdgePath).not.toBeNull();
+  expect(radialEdgePath).toContain(" C ");
+
+  const radialNodeFit = await page.evaluate(() => {
+    const pointInsideEllipse = (ellipse: DOMRect, x: number, y: number) => {
+      const centerX = ellipse.left + ellipse.width / 2;
+      const centerY = ellipse.top + ellipse.height / 2;
+      const radiusX = ellipse.width / 2;
+      const radiusY = ellipse.height / 2;
+      const normalizedX = (x - centerX) / radiusX;
+      const normalizedY = (y - centerY) / radiusY;
+      return normalizedX * normalizedX + normalizedY * normalizedY <= 1.04;
+    };
+
+    const rectInsideEllipse = (ellipse: DOMRect, rect: DOMRect) =>
+      [
+        [rect.left, rect.top],
+        [rect.right, rect.top],
+        [rect.left, rect.bottom],
+        [rect.right, rect.bottom],
+      ].every(([x, y]) => pointInsideEllipse(ellipse, x, y));
+
+    return ["root", "research", "attachment-samples"].map((nodeId) => {
+      const node = document.querySelector(`[data-node-id="${nodeId}"]`);
+      const ellipse = node?.querySelector("ellipse.node-shape")?.getBoundingClientRect();
+      const toggle = node?.querySelector('[data-testid="node-task-toggle"]')?.getBoundingClientRect();
+      const label = node?.querySelector(".node-label")?.getBoundingClientRect();
+      const detail = node?.querySelector(".node-detail")?.getBoundingClientRect();
+      const attachment = node?.querySelector(".attachment-badge")?.getBoundingClientRect();
+      const collapse = node?.querySelector(".collapse-badge")?.getBoundingClientRect();
+
+      return {
+        nodeId,
+        toggleInside: Boolean(ellipse && toggle && rectInsideEllipse(ellipse, toggle)),
+        labelInside: Boolean(ellipse && label && rectInsideEllipse(ellipse, label)),
+        detailInside: Boolean(ellipse && detail && rectInsideEllipse(ellipse, detail)),
+        attachmentInside: attachment ? Boolean(ellipse && rectInsideEllipse(ellipse, attachment)) : true,
+        collapseInside: collapse ? Boolean(ellipse && rectInsideEllipse(ellipse, collapse)) : true,
+      };
+    });
+  });
+
+  expect(radialNodeFit).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        nodeId: "root",
+        toggleInside: true,
+        labelInside: true,
+        detailInside: true,
+        collapseInside: true,
+      }),
+      expect.objectContaining({
+        nodeId: "research",
+        toggleInside: true,
+        labelInside: true,
+        detailInside: true,
+        collapseInside: true,
+      }),
+      expect.objectContaining({
+        nodeId: "attachment-samples",
+        toggleInside: true,
+        labelInside: true,
+        detailInside: true,
+        attachmentInside: true,
+      }),
+    ]),
+  );
+
+  const outputChildOverlap = await page.evaluate(() => {
+    const nodeIds = ["file", "export", "attachment-samples"];
+    const boxes = nodeIds.map((nodeId) => {
+      const ellipse = document.querySelector(`[data-node-id="${nodeId}"] ellipse.node-shape`)?.getBoundingClientRect();
+      if (!ellipse) {
+        return { nodeId, found: false, overlaps: [] as string[] };
+      }
+
+      return {
+        nodeId,
+        found: true,
+        left: ellipse.left,
+        right: ellipse.right,
+        top: ellipse.top,
+        bottom: ellipse.bottom,
+        overlaps: [] as string[],
+      };
+    });
+
+    return boxes.map((box, index) => {
+      if (!box.found) {
+        return box;
+      }
+
+      const overlaps = boxes.slice(index + 1).flatMap((other) => {
+        if (!other.found) {
+          return [];
+        }
+
+        const isSeparated =
+          box.right <= other.left || other.right <= box.left || box.bottom <= other.top || other.bottom <= box.top;
+        return isSeparated ? [] : [other.nodeId];
+      });
+
+      return { ...box, overlaps };
+    });
+  });
+
+  expect(outputChildOverlap).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ nodeId: "file", found: true, overlaps: [] }),
+      expect.objectContaining({ nodeId: "export", found: true, overlaps: [] }),
+      expect.objectContaining({ nodeId: "attachment-samples", found: true, overlaps: [] }),
+    ]),
+  );
+});
+
+test("ツリー一覧では行選択と完了切り替えがプロパティに反映される", async ({ page }) => {
+  await page.getByTestId("layout-table").click();
+
+  const researchRow = page.locator('[data-testid="table-node-row"][data-node-id="research"]');
+  await researchRow.click();
+  await expect(researchRow).toHaveClass(/selected/);
+  await expect(page.getByText("選択: 調査")).toBeVisible();
+  await expect(page.locator(".property-grid label").filter({ hasText: "名称" }).locator("input")).toHaveValue("調査");
+  await expect(page.locator(".property-grid label").filter({ hasText: "ID" }).locator("input")).toHaveValue("1.1");
+  await expect(researchRow.locator("td").last()).toHaveText("1.1");
+  await expect(researchRow.locator("td").first()).toContainText("調査");
+
+  await researchRow.getByTestId("table-node-task-toggle").click();
+  await expect(researchRow).toHaveClass(/completed/);
+  await expect(page.locator('[data-testid="table-node-row"][data-node-id="persona"]')).toHaveClass(/completed/);
+  await expect(page.locator('[data-testid="table-node-row"][data-node-id="scene"]')).toHaveClass(/completed/);
+  await expect(page.getByTestId("status-bar")).toContainText("Done: 3");
+  await expect(researchRow.locator(".tree-node-name")).toHaveCSS("text-decoration-line", /line-through/);
+});
+
+test("ツリー一覧の名称列は深さに応じてインデントとガイド線を表示する", async ({ page }) => {
+  await page.getByTestId("layout-table").click();
+
+  const rootName = page.locator('[data-testid="table-node-row"][data-node-id="root"] [data-testid="table-node-name"]');
+  const researchName = page.locator('[data-testid="table-node-row"][data-node-id="research"] [data-testid="table-node-name"]');
+  const personaName = page.locator('[data-testid="table-node-row"][data-node-id="persona"] [data-testid="table-node-name"]');
+  const researchNameCell = page.locator('[data-testid="table-node-row"][data-node-id="research"] .tree-name-cell');
+
+  await expect(rootName).toHaveAttribute("data-node-depth", "0");
+  await expect(researchName).toHaveAttribute("data-node-depth", "1");
+  await expect(personaName).toHaveAttribute("data-node-depth", "2");
+  await expect(rootName).toHaveAttribute("data-tree-guides", "");
+  await expect(researchName).toHaveAttribute("data-tree-guides", "1");
+  await expect(personaName).toHaveAttribute("data-tree-guides", "11");
+  await expect(researchName).toHaveClass(/has-parent/);
+  await expect(personaName).toHaveClass(/has-parent/);
+  await expect(researchNameCell).toHaveClass(/tree-column-cell/);
+  await expect(researchNameCell).toHaveCSS("border-right-width", "1px");
+  await expect(researchNameCell).toHaveCSS("border-bottom-width", "0px");
+
+  const treeMetrics = await page.evaluate(() => {
+    const read = (nodeId: string) => {
+      const row = document.querySelector(`[data-testid="table-node-row"][data-node-id="${nodeId}"]`);
+      const content = row?.querySelector('[data-testid="table-node-name"]');
+      const label = row?.querySelector(".tree-node-name");
+      const style = content ? window.getComputedStyle(content) : undefined;
+      const afterStyle = content ? window.getComputedStyle(content, "::after") : undefined;
+      const guides = Array.from(row?.querySelectorAll(".tree-node-guide") ?? []).map((guide) => {
+        const guideStyle = window.getComputedStyle(guide);
+        const contentRect = content?.getBoundingClientRect();
+        const guideRect = guide.getBoundingClientRect();
+
+        return {
+          index: guide.getAttribute("data-tree-guide-index"),
+          className: guide.className,
+          leftFromContent: contentRect ? Math.round(guideRect.left - contentRect.left) : 0,
+          topFromContent: contentRect ? Math.round(guideRect.top - contentRect.top) : 0,
+          bottomFromContent: contentRect ? Math.round(contentRect.bottom - guideRect.bottom) : 0,
+          borderLeftWidth: guideStyle.borderLeftWidth,
+          borderLeftStyle: guideStyle.borderLeftStyle,
+          borderLeftColor: guideStyle.borderLeftColor,
+        };
+      });
+
+      return {
+        paddingLeft: style ? Number.parseFloat(style.paddingLeft) : 0,
+        labelLeft: label?.getBoundingClientRect().left ?? 0,
+        treeGuides: content?.getAttribute("data-tree-guides") ?? "",
+        guides,
+        branchBorderTopWidth: afterStyle?.borderTopWidth ?? "0px",
+        branchBorderTopStyle: afterStyle?.borderTopStyle ?? "",
+        branchBorderTopColor: afterStyle?.borderTopColor ?? "",
+      };
+    };
+
+    return {
+      root: read("root"),
+      research: read("research"),
+      persona: read("persona"),
+      scene: read("scene"),
+      structure: read("structure"),
+      rightBottomTree: read("tree"),
+    };
+  });
+
+  expect(treeMetrics.research.paddingLeft).toBeGreaterThan(treeMetrics.root.paddingLeft);
+  expect(treeMetrics.persona.paddingLeft).toBeGreaterThan(treeMetrics.research.paddingLeft);
+  expect(treeMetrics.research.labelLeft).toBeGreaterThan(treeMetrics.root.labelLeft);
+  expect(treeMetrics.persona.labelLeft).toBeGreaterThan(treeMetrics.research.labelLeft);
+  expect(treeMetrics.research.guides).toHaveLength(1);
+  expect(treeMetrics.research.guides[0]).toEqual(
+    expect.objectContaining({
+      index: "0",
+      className: expect.stringContaining("continues"),
+      leftFromContent: 7,
+      borderLeftWidth: "2px",
+      borderLeftStyle: "dashed",
+      borderLeftColor: "rgb(112, 129, 148)",
+    }),
+  );
+  expect(treeMetrics.persona.guides.map((guide) => guide.index)).toEqual(["0", "1"]);
+  expect(treeMetrics.persona.guides.every((guide) => guide.className.includes("continues"))).toBe(true);
+  expect(treeMetrics.scene.treeGuides).toBe("10");
+  expect(treeMetrics.scene.guides.map((guide) => guide.index)).toEqual(["0", "1"]);
+  expect(treeMetrics.scene.guides[1].className).toContain("ends");
+  expect(treeMetrics.scene.guides[1].bottomFromContent).toBeGreaterThanOrEqual(10);
+  expect(treeMetrics.structure.guides.map((guide) => guide.index)).toEqual(["0"]);
+  expect(treeMetrics.structure.guides[0].className).toContain("continues");
+  expect(treeMetrics.structure.guides.some((guide) => guide.index === "1")).toBe(false);
+  expect(treeMetrics.rightBottomTree.treeGuides).toBe("00");
+  expect(treeMetrics.rightBottomTree.guides.map((guide) => guide.index)).toEqual(["1"]);
+  expect(treeMetrics.rightBottomTree.guides[0].className).toContain("ends");
+  expect(treeMetrics.research.branchBorderTopWidth).toBe("2px");
+  expect(treeMetrics.research.branchBorderTopStyle).toBe("dashed");
+  expect(treeMetrics.research.branchBorderTopColor).toBe("rgb(112, 129, 148)");
+
+  await page.screenshot({ path: "output/playwright/tree-list-view.png", fullPage: true });
+});
+
+test("ツリー一覧の名称列境界はヘッダーと行で同期しドラッグで変更できる", async ({ page }) => {
+  await page.getByTestId("layout-table").click();
+
+  const metricsBefore = await page.evaluate(() => {
+    const nameHeader = document.querySelector(".table-view thead th:nth-child(1)")?.getBoundingClientRect();
+    const detailHeader = document.querySelector(".table-view thead th:nth-child(2)")?.getBoundingClientRect();
+    const nameCell = document
+      .querySelector('[data-testid="table-node-row"][data-node-id="research"] .tree-name-cell')
+      ?.getBoundingClientRect();
+    const detailCell = document
+      .querySelector('[data-testid="table-node-row"][data-node-id="research"] td:nth-child(2)')
+      ?.getBoundingClientRect();
+
+    return {
+      headerRight: nameHeader?.right ?? 0,
+      detailHeaderLeft: detailHeader?.left ?? 0,
+      cellRight: nameCell?.right ?? 0,
+      detailCellLeft: detailCell?.left ?? 0,
+      width: nameHeader?.width ?? 0,
+    };
+  });
+
+  expect(Math.abs(metricsBefore.headerRight - metricsBefore.cellRight)).toBeLessThanOrEqual(1);
+  expect(Math.abs(metricsBefore.detailHeaderLeft - metricsBefore.detailCellLeft)).toBeLessThanOrEqual(1);
+
+  const handle = page.getByTestId("table-name-column-resize");
+  await expect(handle).toHaveAttribute("role", "separator");
+  await expect(handle).toHaveAttribute("aria-orientation", "vertical");
+
+  const handleBox = await handle.boundingBox();
+  expect(handleBox).not.toBeNull();
+
+  await page.mouse.move(handleBox!.x + handleBox!.width / 2, handleBox!.y + handleBox!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handleBox!.x + handleBox!.width / 2 + 80, handleBox!.y + handleBox!.height / 2);
+  await page.mouse.up();
+
+  const metricsAfter = await page.evaluate(() => {
+    const nameHeader = document.querySelector(".table-view thead th:nth-child(1)")?.getBoundingClientRect();
+    const nameCell = document
+      .querySelector('[data-testid="table-node-row"][data-node-id="research"] .tree-name-cell')
+      ?.getBoundingClientRect();
+
+    return {
+      headerRight: nameHeader?.right ?? 0,
+      cellRight: nameCell?.right ?? 0,
+      width: nameHeader?.width ?? 0,
+    };
+  });
+
+  expect(metricsAfter.width).toBeGreaterThan(metricsBefore.width + 50);
+  expect(Math.abs(metricsAfter.headerRight - metricsAfter.cellRight)).toBeLessThanOrEqual(1);
+  await expect(handle).toHaveAttribute("aria-valuenow", String(Math.round(metricsAfter.width)));
+});
+
+test("階層構造を構造化テキストのMarkdownとして出力できる", async ({ page }) => {
+  await page.locator('[data-node-id="research"]').click();
+  await page.locator('[data-node-id="research"]').getByTestId("node-task-toggle").click();
+  await page.getByTestId("export-markdown").click();
+
+  await expect(page.getByTestId("status-bar")).toContainText("Markdown: exported 新しい構想-構造化テキスト.md");
+  const exported = await page.evaluate(() => window.__exportedMarkdown);
+
+  expect(exported?.fileName).toBe("新しい構想-構造化テキスト.md");
+  expect(exported?.content).toContain("# 新しい構想");
+  expect(exported?.content).toContain("## 概要");
+  expect(exported?.content).toContain("- ノード数: 14");
+  expect(exported?.content).toContain("## 階層構造");
+  expect(exported?.content).toContain("- ルートID: `1`");
+  expect(exported?.content).toContain("- [ ] **1 新しい構想** - 中心テーマ");
+  expect(exported?.content).toContain("  - [x] **1.1 調査** - 利用者と課題");
+  expect(exported?.content).toContain("    - [x] **1.1.1 利用者像** - 誰が使うか");
+  expect(exported?.content).toContain("## ノード詳細");
+  expect(exported?.content).toContain("### 1.1 調査");
+  expect(exported?.content).toContain("- ID: `1.1`");
+  expect(exported?.content).toContain("- 状態: 完了");
+});
+
+test("右クリックドラッグでキャンバス全体を移動できる", async ({ page }) => {
+  const canvas = page.getByTestId("mind-map");
+  const canvasBox = await canvas.boundingBox();
+  expect(canvasBox).not.toBeNull();
+
+  const layer = page.getByTestId("viewport-layer");
+  const before = await layer.getAttribute("transform");
+  await expect(layer.locator(".canvas-grid")).toHaveCount(1);
+
+  await page.mouse.move(canvasBox!.x + 420, canvasBox!.y + 260);
+  await page.mouse.down({ button: "right" });
+  await page.mouse.move(canvasBox!.x + 510, canvasBox!.y + 315);
+  await page.mouse.up({ button: "right" });
+
+  await expect(layer).not.toHaveAttribute("transform", before ?? "");
+});
+
+test("ホイール縮小でキャンバスが白画面化しない", async ({ page }) => {
+  const canvasBox = await page.getByTestId("canvas-frame").boundingBox();
+  expect(canvasBox).not.toBeNull();
+
+  await page.mouse.move(canvasBox!.x + canvasBox!.width / 2, canvasBox!.y + canvasBox!.height / 2);
+  for (let i = 0; i < 24; i += 1) {
+    await page.mouse.wheel(0, 520);
+  }
+
+  await expect(page.getByTestId("status-bar")).toContainText("Zoom: 40%");
+  await expect.poll(() => visibleNodeCount(page)).toBeGreaterThan(0);
+});
+
+test("左アウトラインの右クリックメニューから子ノードを追加できる", async ({ page }) => {
+  await page.locator('[data-outline-node-id="research"]').click({ button: "right" });
+  await expect(page.getByTestId("node-context-menu")).toBeVisible();
+
+  await page.getByTestId("context-add-child").click();
+
+  await expect(page.locator(".map-node")).toHaveCount(15);
+  await expect(page.getByTestId("status-bar")).toContainText("Nodes: 15");
+  await expect(page.locator('[data-outline-node-id="custom-1"]')).toContainText("新規ノード 1");
+  await expect(page.locator('[data-outline-node-id="custom-1"]')).toContainText("1.1.3");
+});
+
+test("アウトラインの階層行は高密度に表示される", async ({ page }) => {
+  const rootBox = await page.locator('[data-outline-node-id="root"]').boundingBox();
+  const researchBox = await page.locator('[data-outline-node-id="research"]').boundingBox();
+  const researchPadding = await page.locator('[data-outline-node-id="research"]').evaluate((node) => getComputedStyle(node).paddingLeft);
+  const personaPadding = await page.locator('[data-outline-node-id="persona"]').evaluate((node) => getComputedStyle(node).paddingLeft);
+
+  await expect(page.locator('[data-outline-node-id="root"]')).toContainText("1");
+  await expect(page.locator('[data-outline-node-id="research"]')).toContainText("1.1");
+  await expect(page.locator('[data-outline-node-id="persona"]')).toContainText("1.1.1");
+  expect(rootBox).not.toBeNull();
+  expect(researchBox).not.toBeNull();
+  expect(rootBox!.height).toBeLessThanOrEqual(18);
+  expect(researchBox!.y - rootBox!.y).toBeLessThanOrEqual(18);
+  expect(Number.parseFloat(personaPadding)).toBeGreaterThan(Number.parseFloat(researchPadding));
+});
+
+test("キャンバス内ノードの右クリックメニューからノードを削除できる", async ({ page }) => {
+  await page.locator('[data-node-id="link"]').click({ button: "right" });
+  await expect(page.getByTestId("node-context-menu")).toBeVisible();
+
+  await page.getByTestId("context-delete-node").click();
+
+  await expect(page.locator(".map-node")).toHaveCount(13);
+  await expect(page.locator('[data-node-id="link"]')).toHaveCount(0);
+  await expect(page.getByTestId("status-bar")).toContainText("Nodes: 13");
+});
+
+test("キャンバス内ノードの右クリックメニューから配下を折りたたみ展開できる", async ({ page }) => {
+  await page.locator('[data-node-id="research"]').click({ button: "right" });
+  await expect(page.getByTestId("node-context-menu")).toBeVisible();
+  await expect(page.getByTestId("context-toggle-collapse")).toContainText("配下を折りたたむ");
+
+  await page.getByTestId("context-toggle-collapse").click();
+
+  await expect(page.locator(".map-node")).toHaveCount(12);
+  await expect(page.locator('[data-node-id="persona"]')).toHaveCount(0);
+  await expect(page.locator('[data-node-id="scene"]')).toHaveCount(0);
+  await expect(page.getByTestId("status-bar")).toContainText("Nodes: 12");
+
+  await page.locator('[data-node-id="research"]').click({ button: "right" });
+  await expect(page.getByTestId("context-toggle-collapse")).toContainText("配下を展開");
+  await page.getByTestId("context-toggle-collapse").click();
+
+  await expect(page.locator(".map-node")).toHaveCount(14);
+  await expect(page.locator('[data-node-id="persona"]')).toHaveCount(1);
+  await expect(page.locator('[data-node-id="scene"]')).toHaveCount(1);
+});
+
+test("キャンバス内ノードの折りたたみボタンから配下を折りたためる", async ({ page }) => {
+  const researchToggle = page.locator('[data-node-id="research"] [data-testid="node-collapse-toggle"]');
+
+  await researchToggle.click();
+
+  await expect(page.locator('[data-node-id="research"]')).toHaveClass(/collapsed/);
+  await expect(page.locator('[data-node-id="persona"]')).toHaveCount(0);
+  await expect(page.locator('[data-node-id="scene"]')).toHaveCount(0);
+  await expect(page.getByText("選択: 調査")).toBeVisible();
+
+  await researchToggle.click();
+
+  await expect(page.locator('[data-node-id="research"]')).not.toHaveClass(/collapsed/);
+  await expect(page.locator('[data-node-id="persona"]')).toHaveCount(1);
+  await expect(page.locator('[data-node-id="scene"]')).toHaveCount(1);
+});
+
+test("ノードの完了切り替えは配下ノードにも反映される", async ({ page }) => {
+  const researchToggle = page.locator('[data-node-id="research"] [data-testid="node-task-toggle"]');
+  const personaToggle = page.locator('[data-node-id="persona"] [data-testid="node-task-toggle"]');
+  const sceneToggle = page.locator('[data-node-id="scene"] [data-testid="node-task-toggle"]');
+  const structureToggle = page.locator('[data-node-id="structure"] [data-testid="node-task-toggle"]');
+
+  await researchToggle.click();
+
+  await expect(researchToggle).toHaveAttribute("data-completed", "true");
+  await expect(personaToggle).toHaveAttribute("data-completed", "true");
+  await expect(sceneToggle).toHaveAttribute("data-completed", "true");
+  await expect(structureToggle).toHaveAttribute("data-completed", "false");
+  await expect(page.getByTestId("status-bar")).toContainText("Done: 3");
+  await expect(page.getByTestId("property-status")).toHaveValue("completed");
+  await expect(page.locator('[data-node-id="research"] .node-label')).toHaveCSS("text-decoration-line", "line-through");
+  await expect(page.locator('[data-node-id="research"] .node-detail')).toHaveCSS("text-decoration-line", "none");
+
+  await researchToggle.click();
+
+  await expect(researchToggle).toHaveAttribute("data-completed", "false");
+  await expect(personaToggle).toHaveAttribute("data-completed", "false");
+  await expect(sceneToggle).toHaveAttribute("data-completed", "false");
+  await expect(page.getByTestId("status-bar")).toContainText("Done: 0");
+  await expect(page.getByTestId("property-status")).toHaveValue("incomplete");
+  await expect(page.locator('[data-node-id="research"] .node-label')).toHaveCSS("text-decoration-line", "none");
+});
+
+test("プロパティパネルの状態変更は配下ノードにも反映される", async ({ page }) => {
+  await page.locator('[data-node-id="research"]').click();
+
+  const statusSelect = page.getByTestId("property-status");
+  const researchToggle = page.locator('[data-node-id="research"] [data-testid="node-task-toggle"]');
+  const personaToggle = page.locator('[data-node-id="persona"] [data-testid="node-task-toggle"]');
+  const sceneToggle = page.locator('[data-node-id="scene"] [data-testid="node-task-toggle"]');
+
+  await expect(statusSelect).toHaveValue("incomplete");
+  await statusSelect.selectOption("completed");
+
+  await expect(statusSelect).toHaveValue("completed");
+  await expect(researchToggle).toHaveAttribute("data-completed", "true");
+  await expect(personaToggle).toHaveAttribute("data-completed", "true");
+  await expect(sceneToggle).toHaveAttribute("data-completed", "true");
+  await expect(page.getByTestId("status-bar")).toContainText("Done: 3");
+  await expect(page.locator('[data-node-id="research"] .node-label')).toHaveCSS("text-decoration-line", "line-through");
+
+  await statusSelect.selectOption("incomplete");
+
+  await expect(researchToggle).toHaveAttribute("data-completed", "false");
+  await expect(personaToggle).toHaveAttribute("data-completed", "false");
+  await expect(sceneToggle).toHaveAttribute("data-completed", "false");
+  await expect(page.getByTestId("status-bar")).toContainText("Done: 0");
+  await expect(page.locator('[data-node-id="research"] .node-label')).toHaveCSS("text-decoration-line", "none");
+});
+
+test("ノード状態と開閉状態は次回表示で復元される", async ({ page }) => {
+  await page.getByTestId("layout-radial").click();
+
+  const researchToggle = page.locator('[data-node-id="research"] [data-testid="node-task-toggle"]');
+  await researchToggle.click();
+  await page.locator('[data-node-id="research"]').click({ button: "right" });
+  await page.getByTestId("context-toggle-collapse").click();
+
+  await expect(page.getByTestId("status-bar")).toContainText("Layout: radial");
+  await expect(page.getByTestId("status-bar")).toContainText("Done: 3");
+  await expect(page.locator('[data-node-id="persona"]')).toHaveCount(0);
+
+  await expect
+    .poll(async () => {
+      const state = await readSharedState(page);
+      const research = findNodeInState(state.maps[0].root, "research");
+      return {
+        layoutMode: state.layoutMode,
+        researchCompleted: Boolean(research?.completed),
+        collapsed: state.collapsedNodeIds.includes("research"),
+      };
+    })
+    .toEqual({ layoutMode: "radial", researchCompleted: true, collapsed: true });
+  await page.reload();
+
+  await expect(page.getByTestId("status-bar")).toContainText("Layout: radial");
+  await expect(page.getByTestId("status-bar")).toContainText("Done: 3");
+  await expect(page.locator('[data-node-id="research"] [data-testid="node-task-toggle"]')).toHaveAttribute("data-completed", "true");
+  await expect(page.locator('[data-node-id="research"]')).toHaveClass(/collapsed/);
+  await expect(page.locator('[data-node-id="persona"]')).toHaveCount(0);
+  await expect(page.getByText("選択: 調査")).toBeVisible();
+});
+
+test("選択ノードに複数のローカルファイルを紐づけて先頭ファイルを開ける", async ({ page }) => {
+  await page.locator('[data-node-id="research"]').click();
+
+  await page.getByTestId("attach-file").click();
+
+  await expect(page.getByTestId("attached-file-row")).toHaveCount(2);
+  await expect(page.getByTestId("attached-file-list")).toContainText("sample.txt");
+  await expect(page.getByTestId("attached-file-list")).toContainText("notes.md");
+  await expect(page.getByTestId("status-bar")).toContainText("File: linked 2 files");
+
+  await page.getByTestId("open-file").click();
+
+  await expect(page.getByTestId("status-bar")).toContainText("File: opened sample.txt");
+  await expect.poll(() => page.evaluate(() => window.__openedFilePath)).toBe("C:\\tmp\\sample.txt");
+});
+
+test("選択ノードにURLを紐づけてサイトを開ける", async ({ page }) => {
+  page.on("dialog", async (dialog) => {
+    expect(dialog.type()).toBe("prompt");
+    await dialog.accept("https://example.com/docs");
+  });
+
+  await page.locator('[data-node-id="research"]').click();
+  await page.getByTestId("attach-url").click();
+
+  await expect(page.getByTestId("attached-file-row")).toHaveCount(1);
+  await expect(page.getByTestId("attached-file-list")).toContainText("URL");
+  await expect(page.getByTestId("attached-file-list")).toContainText("example.com");
+  await expect(page.getByTestId("status-bar")).toContainText("Link: linked example.com");
+
+  await page.getByTestId("open-file").click();
+
+  await expect(page.getByTestId("status-bar")).toContainText("Link: opened example.com");
+  await expect.poll(() => page.evaluate(() => window.__openedUrl)).toBe("https://example.com/docs");
+});
+
+test("選択ノードにフォルダーを紐づけてフォルダーを開ける", async ({ page }) => {
+  await page.locator('[data-node-id="research"]').click();
+  await page.getByTestId("attach-folder").click();
+
+  await expect(page.getByTestId("attached-file-row")).toHaveCount(1);
+  await expect(page.getByTestId("attached-file-list")).toContainText("フォルダー");
+  await expect(page.getByTestId("attached-file-list")).toContainText("project");
+  await expect(page.getByTestId("status-bar")).toContainText("Folder: linked project");
+
+  await page.getByTestId("open-file").click();
+
+  await expect(page.getByTestId("status-bar")).toContainText("Folder: opened project");
+  await expect.poll(() => page.evaluate(() => window.__openedFilePath)).toBe("C:\\tmp\\project");
+});
+
+test("右クリックメニューからローカルファイルを紐づけて開ける", async ({ page }) => {
+  await page.locator('[data-node-id="research"]').click({ button: "right" });
+  await page.getByTestId("context-attach-file").click();
+
+  await page.locator('[data-node-id="research"]').click({ button: "right" });
+  await expect(page.getByTestId("context-open-file")).toBeEnabled();
+  await page.getByTestId("context-open-file").click();
+
+  await expect.poll(() => page.evaluate(() => window.__openedFilePath)).toBe("C:\\tmp\\sample.txt");
+});
+
+test("右クリックメニューからURLを紐づけて開ける", async ({ page }) => {
+  page.on("dialog", async (dialog) => {
+    await dialog.accept("https://openai.com/");
+  });
+
+  await page.locator('[data-node-id="research"]').click({ button: "right" });
+  await page.getByTestId("context-attach-url").click();
+
+  const urlRow = page.locator('[data-file-path="https://openai.com/"]');
+  await expect(urlRow).toContainText("URL");
+  await urlRow.click({ button: "right" });
+  await expect(page.getByTestId("file-context-menu")).toBeVisible();
+  await expect(page.getByTestId("file-menu-show-folder")).toBeDisabled();
+  await page.getByTestId("file-menu-open").click();
+
+  await expect.poll(() => page.evaluate(() => window.__openedUrl)).toBe("https://openai.com/");
+});
+
+test("右クリックメニューからフォルダーを紐づけて開ける", async ({ page }) => {
+  await page.locator('[data-node-id="research"]').click({ button: "right" });
+  await page.getByTestId("context-attach-folder").click();
+
+  const folderRow = page.locator('[data-file-path="C:\\\\tmp\\\\project"]');
+  await expect(folderRow).toContainText("フォルダー");
+  await folderRow.click({ button: "right" });
+  await expect(page.getByTestId("file-context-menu")).toBeVisible();
+  await expect(page.getByTestId("file-menu-show-folder")).toBeDisabled();
+  await page.getByTestId("file-menu-open").click();
+
+  await expect.poll(() => page.evaluate(() => window.__openedFilePath)).toBe("C:\\tmp\\project");
+});
+
+test("紐づきファイルの右クリックメニューから既定アプリと親フォルダーを開ける", async ({ page }) => {
+  await page.locator('[data-node-id="research"]').click();
+  await page.getByTestId("attach-file").click();
+
+  const notesRow = page.locator('[data-file-path="C:\\\\tmp\\\\notes.md"]');
+  await notesRow.click({ button: "right" });
+  await expect(page.getByTestId("file-context-menu")).toBeVisible();
+
+  await page.getByTestId("file-menu-open").click();
+  await expect.poll(() => page.evaluate(() => window.__openedFilePath)).toBe("C:\\tmp\\notes.md");
+
+  await notesRow.click({ button: "right" });
+  await page.getByTestId("file-menu-show-folder").click();
+  await expect.poll(() => page.evaluate(() => window.__shownFilePath)).toBe("C:\\tmp\\notes.md");
+});
+
+test("ノードごとに追加情報と備考の長文メモを保存できる", async ({ page }) => {
+  const researchNotes = "調査ノードの追加情報\n利用者インタビューのメモ\n次回確認事項をここに残す";
+  const structureNotes = "構造ノードの備考\nノード編集と接続線の仕様を詰める";
+
+  await page.locator('[data-node-id="research"]').click();
+  await page.getByTestId("node-notes").fill(researchNotes);
+  await expect(page.getByTestId("node-notes")).toHaveValue(researchNotes);
+
+  await page.locator('[data-node-id="structure"]').click();
+  await expect(page.getByTestId("node-notes")).toHaveValue("");
+  await page.getByTestId("node-notes").fill(structureNotes);
+  await expect(page.getByTestId("node-notes")).toHaveValue(structureNotes);
+
+  await page.locator('[data-node-id="research"]').click();
+  await expect(page.getByTestId("node-notes")).toHaveValue(researchNotes);
+});
+
+test("プロパティ系パネルは追加情報・備考の左隣に表示される", async ({ page }) => {
+  const outlineBox = await page.getByTestId("outline-pane").boundingBox();
+  const propertyBox = await page.getByTestId("property-pane").boundingBox();
+  const canvasBox = await page.getByTestId("canvas-frame").boundingBox();
+  const notesBox = await page.getByTestId("node-notes-panel").boundingBox();
+
+  expect(outlineBox).not.toBeNull();
+  expect(propertyBox).not.toBeNull();
+  expect(canvasBox).not.toBeNull();
+  expect(notesBox).not.toBeNull();
+  expect(Math.abs(propertyBox!.y - outlineBox!.y)).toBeLessThan(1);
+  expect(propertyBox!.height).toBeGreaterThan(outlineBox!.height - 2);
+  expect(canvasBox!.x).toBeGreaterThanOrEqual(outlineBox!.x + outlineBox!.width - 1);
+  expect(propertyBox!.x).toBeGreaterThanOrEqual(canvasBox!.x + canvasBox!.width - 1);
+  expect(notesBox!.x).toBeGreaterThanOrEqual(propertyBox!.x + propertyBox!.width - 1);
+  await expect(page.getByTestId("property-pane")).toContainText("プロパティ");
+  await expect(page.getByTestId("property-pane")).toContainText("紐づきファイル");
+  await expect(page.getByTestId("property-pane")).toContainText("配下ノード");
+});
+
+test("プロパティ系パネルは個別に折りたためて残りの領域が広がる", async ({ page }) => {
+  const filesBefore = await page.getByTestId("attached-file-list").boundingBox();
+  const childrenBefore = await page.getByTestId("child-node-list").boundingBox();
+
+  expect(filesBefore).not.toBeNull();
+  expect(childrenBefore).not.toBeNull();
+
+  await page.getByTestId("toggle-property-panel").click();
+
+  const filesAfter = await page.getByTestId("attached-file-list").boundingBox();
+  const childrenAfter = await page.getByTestId("child-node-list").boundingBox();
+
+  expect(filesAfter).not.toBeNull();
+  expect(childrenAfter).not.toBeNull();
+  await expect(page.getByTestId("toggle-property-panel")).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".property-grid")).toHaveCount(0);
+  expect(filesAfter!.height + childrenAfter!.height).toBeGreaterThan(filesBefore!.height + childrenBefore!.height + 80);
+
+  await page.getByTestId("toggle-files-panel").click();
+
+  await expect(page.getByTestId("toggle-files-panel")).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByTestId("attached-file-list").locator("table")).toHaveCount(0);
+
+  await expect
+    .poll(async () => {
+      const state = await readSharedState(page);
+      return state.detailPanelCollapsed;
+    })
+    .toEqual({ property: true, files: true, children: false });
+  await page.reload();
+
+  await expect(page.getByTestId("toggle-property-panel")).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByTestId("toggle-files-panel")).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".property-grid")).toHaveCount(0);
+  await expect(page.getByTestId("attached-file-list").locator("table")).toHaveCount(0);
+});
+
+test("パネル境界をドラッグして横幅を調整できる", async ({ page }) => {
+  const propertyBefore = await page.getByTestId("property-pane").boundingBox();
+  const canvasBefore = await page.getByTestId("canvas-frame").boundingBox();
+  const handle = await page.getByTestId("resize-property-canvas").boundingBox();
+
+  expect(propertyBefore).not.toBeNull();
+  expect(canvasBefore).not.toBeNull();
+  expect(handle).not.toBeNull();
+
+  await page.mouse.move(handle!.x + handle!.width / 2, handle!.y + handle!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle!.x + handle!.width / 2 + 70, handle!.y + handle!.height / 2);
+  await page.mouse.up();
+
+  const propertyAfter = await page.getByTestId("property-pane").boundingBox();
+  const canvasAfter = await page.getByTestId("canvas-frame").boundingBox();
+
+  expect(propertyAfter).not.toBeNull();
+  expect(canvasAfter).not.toBeNull();
+  expect(canvasAfter!.width).toBeGreaterThan(canvasBefore!.width + 45);
+  expect(propertyAfter!.x).toBeGreaterThan(propertyBefore!.x + 45);
+  expect(propertyAfter!.width).toBeLessThan(propertyBefore!.width - 45);
+});
+
+test("パネル幅は隣接パネルの最小幅を超えても上限なく伸ばせる", async ({ page }) => {
+  const propertyBefore = await page.getByTestId("property-pane").boundingBox();
+  const canvasBefore = await page.getByTestId("canvas-frame").boundingBox();
+  const handle = await page.getByTestId("resize-property-canvas").boundingBox();
+
+  expect(propertyBefore).not.toBeNull();
+  expect(canvasBefore).not.toBeNull();
+  expect(handle).not.toBeNull();
+
+  await page.mouse.move(handle!.x + handle!.width / 2, handle!.y + handle!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle!.x + handle!.width / 2 + 560, handle!.y + handle!.height / 2);
+  await page.mouse.up();
+
+  const propertyAfter = await page.getByTestId("property-pane").boundingBox();
+  const canvasAfter = await page.getByTestId("canvas-frame").boundingBox();
+
+  expect(propertyAfter).not.toBeNull();
+  expect(canvasAfter).not.toBeNull();
+  expect(propertyAfter!.width).toBeGreaterThanOrEqual(219);
+  expect(propertyAfter!.width).toBeLessThanOrEqual(222);
+  expect(canvasAfter!.width).toBeGreaterThan(canvasBefore!.width + 520);
+});
+
+test("パネル幅リセットボタンで各パネル幅を既定値に戻せる", async ({ page }) => {
+  const propertyBefore = await page.getByTestId("property-pane").boundingBox();
+  const canvasBefore = await page.getByTestId("canvas-frame").boundingBox();
+  const handle = await page.getByTestId("resize-property-canvas").boundingBox();
+
+  expect(propertyBefore).not.toBeNull();
+  expect(canvasBefore).not.toBeNull();
+  expect(handle).not.toBeNull();
+
+  await page.mouse.move(handle!.x + handle!.width / 2, handle!.y + handle!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle!.x + handle!.width / 2 + 140, handle!.y + handle!.height / 2);
+  await page.mouse.up();
+
+  await expect.poll(async () => {
+    const current = await page.getByTestId("property-pane").boundingBox();
+    return Math.round(current?.width ?? 0);
+  }).toBeLessThan(Math.round(propertyBefore!.width - 45));
+
+  await page.getByTestId("reset-panel-widths").click();
+
+  await expect.poll(async () => {
+    const current = await page.getByTestId("property-pane").boundingBox();
+    return Math.round(current?.width ?? 0);
+  }).toBe(Math.round(propertyBefore!.width));
+  await expect.poll(async () => {
+    const current = await page.getByTestId("canvas-frame").boundingBox();
+    return Math.round(current?.width ?? 0);
+  }).toBe(Math.round(canvasBefore!.width));
+});
