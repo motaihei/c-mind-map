@@ -790,7 +790,7 @@ button {
 
 .task-toggle rect {
   fill: #ffffff;
-  stroke: #4f5862;
+  stroke: #4f7890;
   stroke-width: 1;
 }
 
@@ -804,7 +804,7 @@ button {
 
 .collapse-badge rect {
   fill: #e8eaed;
-  stroke: #677381;
+  stroke: #4f7890;
   stroke-width: 1;
 }
 
@@ -1627,7 +1627,7 @@ th {
 
 .app-shell.theme-dark .task-toggle rect {
   fill: #111820;
-  stroke: #9aa9bb;
+  stroke: #8ec9ff;
 }
 
 .app-shell.theme-dark .task-toggle path {
@@ -1637,6 +1637,10 @@ th {
 .app-shell.theme-dark .collapse-badge rect,
 .app-shell.theme-dark .attachment-badge rect {
   fill: var(--dark-control-alt);
+  stroke: #8ec9ff;
+}
+
+.app-shell.theme-dark .attachment-badge rect {
   stroke: #8a9bad;
 }
 
@@ -2401,7 +2405,12 @@ th {
   filter: drop-shadow(0 0 3px rgba(166, 255, 77, 0.75));
 }
 
-.app-shell.theme-neon .collapse-badge rect,
+.app-shell.theme-neon .collapse-badge rect {
+  fill: #07111d;
+  stroke: var(--neon-cyan);
+  filter: drop-shadow(0 0 4px rgba(40, 239, 255, 0.55));
+}
+
 .app-shell.theme-neon .attachment-badge rect {
   fill: #07111d;
   stroke: var(--neon-magenta);
@@ -2415,8 +2424,8 @@ th {
 
 .app-shell.theme-neon .node-add-child rect {
   fill: #040911;
-  stroke: var(--neon-lime);
-  filter: drop-shadow(0 0 4px rgba(166, 255, 77, 0.62));
+  stroke: var(--neon-cyan);
+  filter: drop-shadow(0 0 4px rgba(40, 239, 255, 0.55));
 }
 
 .app-shell.theme-neon .node-add-child path {

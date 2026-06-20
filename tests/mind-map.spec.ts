@@ -309,6 +309,43 @@ test("テーマ切り替えでダークとネオンが再読み込み後も維�
   await expect(page.locator(".map-node")).toHaveCount(14);
 });
 
+test("ノード操作ボタンの枠線色はテーマごとに完了トグルへ揃う", async ({ page }) => {
+  const readStrokes = async () =>
+    page.locator('[data-node-id="research"]').evaluate((node) => {
+      const strokeOf = (selector: string) => {
+        const element = node.querySelector(selector);
+        return element ? getComputedStyle(element).stroke : "";
+      };
+
+      return {
+        task: strokeOf('[data-testid="node-task-toggle"] rect'),
+        collapse: strokeOf(".collapse-badge rect"),
+        add: strokeOf('[data-testid="node-add-child"] rect'),
+        attachment: strokeOf(".attachment-badge rect"),
+      };
+    });
+
+  const light = await readStrokes();
+  expect(light.task).toBe("rgb(79, 120, 144)");
+  expect(light.collapse).toBe(light.task);
+  expect(light.add).toBe(light.task);
+
+  await page.getByTestId("toggle-theme").click();
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "dark");
+  const dark = await readStrokes();
+  expect(dark.task).toBe("rgb(142, 201, 255)");
+  expect(dark.collapse).toBe(dark.task);
+  expect(dark.add).toBe(dark.task);
+
+  await page.getByTestId("toggle-theme").click();
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "neon");
+  const neon = await readStrokes();
+  expect(neon.task).toBe("rgb(40, 239, 255)");
+  expect(neon.collapse).toBe(neon.task);
+  expect(neon.add).toBe(neon.task);
+  expect(neon.attachment).not.toBe(neon.task);
+});
+
 test("ネオンモードでは表示変更時に波紋が出て自動で消える", async ({ page }) => {
   await page.getByTestId("toggle-theme").click();
   await page.getByTestId("toggle-theme").click();
