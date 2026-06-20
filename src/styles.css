@@ -1067,10 +1067,60 @@ button {
 }
 
 .neon-settings-grid input[type="range"] {
+  --settings-range-track-height: 4px;
+  --settings-range-thumb-size: 12px;
+  --settings-range-track-border: #aeb8c3;
+  --settings-range-track-start: #dce8f3;
+  --settings-range-track-end: #eef3f7;
+  --settings-range-track-glow: inset 0 0 0 1px rgba(255, 255, 255, 0.42);
+  --settings-range-thumb-border: #66829b;
+  --settings-range-thumb-start: #ffffff;
+  --settings-range-thumb-end: #c8d8e5;
+  --settings-range-thumb-glow: 0 1px 3px rgba(37, 49, 61, 0.22);
+  appearance: none;
   min-width: 0;
-  height: 18px;
+  height: 16px;
+  border: 0;
   padding: 0;
+  background: transparent;
+  accent-color: #4f7da8;
   cursor: pointer;
+}
+
+.neon-settings-grid input[type="range"]::-webkit-slider-runnable-track {
+  height: var(--settings-range-track-height);
+  border: 1px solid var(--settings-range-track-border);
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--settings-range-track-start), var(--settings-range-track-end));
+  box-shadow: var(--settings-range-track-glow);
+}
+
+.neon-settings-grid input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--settings-range-thumb-size);
+  height: var(--settings-range-thumb-size);
+  margin-top: -4px;
+  border: 1px solid var(--settings-range-thumb-border);
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--settings-range-thumb-start), var(--settings-range-thumb-end));
+  box-shadow: var(--settings-range-thumb-glow);
+}
+
+.neon-settings-grid input[type="range"]::-moz-range-track {
+  height: var(--settings-range-track-height);
+  border: 1px solid var(--settings-range-track-border);
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--settings-range-track-start), var(--settings-range-track-end));
+  box-shadow: var(--settings-range-track-glow);
+}
+
+.neon-settings-grid input[type="range"]::-moz-range-thumb {
+  width: var(--settings-range-thumb-size);
+  height: var(--settings-range-thumb-size);
+  border: 1px solid var(--settings-range-thumb-border);
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--settings-range-thumb-start), var(--settings-range-thumb-end));
+  box-shadow: var(--settings-range-thumb-glow);
 }
 
 .property-grid input:disabled,
@@ -1930,6 +1980,49 @@ th {
 .app-shell.theme-neon .search-box input {
   background: transparent;
   color: var(--neon-text);
+}
+
+.app-shell.theme-neon .neon-settings-grid input[type="range"] {
+  --settings-range-track-border: rgba(92, 251, 255, 0.42);
+  --settings-range-track-start: rgba(40, 239, 255, 0.58);
+  --settings-range-track-end: rgba(255, 79, 216, 0.38);
+  --settings-range-track-glow: 0 0 7px rgba(40, 239, 255, 0.22), inset 0 0 5px rgba(255, 79, 216, 0.12);
+  --settings-range-thumb-border: rgba(230, 255, 255, 0.72);
+  --settings-range-thumb-start: #effcff;
+  --settings-range-thumb-end: var(--neon-cyan);
+  --settings-range-thumb-glow: 0 0 8px rgba(40, 239, 255, 0.4), 0 0 5px rgba(255, 79, 216, 0.2);
+  border-color: transparent;
+  background: transparent;
+  accent-color: var(--neon-cyan);
+  box-shadow: none;
+}
+
+.app-shell.theme-neon .neon-settings-grid input[type="range"]::-webkit-slider-runnable-track {
+  border-color: var(--settings-range-track-border);
+  background:
+    linear-gradient(90deg, var(--settings-range-track-start), var(--settings-range-track-end)),
+    rgba(3, 7, 14, 0.92);
+  box-shadow: var(--settings-range-track-glow);
+}
+
+.app-shell.theme-neon .neon-settings-grid input[type="range"]::-webkit-slider-thumb {
+  border-color: var(--settings-range-thumb-border);
+  background: linear-gradient(180deg, var(--settings-range-thumb-start), var(--settings-range-thumb-end));
+  box-shadow: var(--settings-range-thumb-glow);
+}
+
+.app-shell.theme-neon .neon-settings-grid input[type="range"]::-moz-range-track {
+  border-color: var(--settings-range-track-border);
+  background:
+    linear-gradient(90deg, var(--settings-range-track-start), var(--settings-range-track-end)),
+    rgba(3, 7, 14, 0.92);
+  box-shadow: var(--settings-range-track-glow);
+}
+
+.app-shell.theme-neon .neon-settings-grid input[type="range"]::-moz-range-thumb {
+  border-color: var(--settings-range-thumb-border);
+  background: linear-gradient(180deg, var(--settings-range-thumb-start), var(--settings-range-thumb-end));
+  box-shadow: var(--settings-range-thumb-glow);
 }
 
 .app-shell.theme-neon .search-box input::placeholder,

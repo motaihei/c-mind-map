@@ -831,6 +831,32 @@ test("ネオン設定でライン色を変更し保存復元とリセットが�
   await page.getByTestId("toggle-theme").click();
   await page.getByTestId("toggle-theme").click();
   await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "neon");
+  const neonRangeStyles = await page.getByTestId("neon-edge-brightness").evaluate((input) => {
+    const rangeStyles = getComputedStyle(input);
+
+    return {
+      height: rangeStyles.height,
+      background: rangeStyles.backgroundColor,
+      boxShadow: rangeStyles.boxShadow,
+      trackHeight: rangeStyles.getPropertyValue("--settings-range-track-height").trim(),
+      trackStart: rangeStyles.getPropertyValue("--settings-range-track-start").trim(),
+      trackEnd: rangeStyles.getPropertyValue("--settings-range-track-end").trim(),
+      trackGlow: rangeStyles.getPropertyValue("--settings-range-track-glow").trim(),
+      thumbSize: rangeStyles.getPropertyValue("--settings-range-thumb-size").trim(),
+      thumbEnd: rangeStyles.getPropertyValue("--settings-range-thumb-end").trim(),
+      thumbGlow: rangeStyles.getPropertyValue("--settings-range-thumb-glow").trim(),
+    };
+  });
+  expect(neonRangeStyles.height).toBe("16px");
+  expect(neonRangeStyles.background).toBe("rgba(0, 0, 0, 0)");
+  expect(neonRangeStyles.boxShadow).toBe("none");
+  expect(neonRangeStyles.trackHeight).toBe("4px");
+  expect(neonRangeStyles.trackStart).toContain("40, 239, 255");
+  expect(neonRangeStyles.trackEnd).toContain("255, 79, 216");
+  expect(neonRangeStyles.trackGlow).toContain("40, 239, 255");
+  expect(neonRangeStyles.thumbSize).toBe("12px");
+  expect(neonRangeStyles.thumbEnd).toBe("#28efff");
+  expect(neonRangeStyles.thumbGlow).toContain("255, 79, 216");
   await page.locator('[data-node-id="research"]').click();
   await expect(page.locator(".neon-selection-edge-flow")).toHaveCount(2);
   await expect(page.locator('[data-node-id="research"] .neon-selection-runner')).toHaveCount(3);
