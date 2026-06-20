@@ -342,6 +342,8 @@ test("ネオンモードでは選択ノードと配下ノードの外周と接�
         animationName: styles.animationName,
         animationDuration: styles.animationDuration,
         filter: styles.filter,
+        glowDelay: styles.getPropertyValue("--selection-runner-glow-delay").trim(),
+        glowDuration: styles.getPropertyValue("--selection-runner-glow-duration").trim(),
         phaseJitter: styles.getPropertyValue("--selection-phase-jitter").trim(),
         speedJitter: styles.getPropertyValue("--selection-speed-jitter").trim(),
         stroke: styles.stroke,
@@ -351,12 +353,17 @@ test("ネオンモードでは選択ノードと配下ノードの外周と接�
     }),
   );
   expect(new Set(orbitStyles.map((styles) => styles.animationDuration)).size).toBeGreaterThan(1);
+  expect(new Set(orbitStyles.map((styles) => styles.glowDelay)).size).toBe(3);
+  expect(new Set(orbitStyles.map((styles) => styles.glowDuration)).size).toBe(3);
   expect(new Set(orbitStyles.map((styles) => styles.stroke)).size).toBe(1);
-  expect(new Set(orbitStyles.map((styles) => styles.filter)).size).toBe(1);
   for (const styles of orbitStyles) {
-    expect(styles.animationName).toBe("neon-selection-runner");
+    expect(styles.animationName).toContain("neon-selection-runner");
+    expect(styles.animationName).toContain("neon-selection-runner-glow");
+    expect(styles.animationDuration.split(",").length).toBe(2);
     expect(styles.filter).toContain("255, 42, 118");
     expect(styles.filter).toContain("255, 0, 54");
+    expect(styles.glowDelay).toMatch(/^-?\d+\.\d{2}s$/);
+    expect(styles.glowDuration).toMatch(/^\d+\.\d{2}s$/);
     expect(styles.phaseJitter).toMatch(/^[01]\.\d{3}$/);
     expect(styles.speedJitter).toMatch(/^[01]\.\d{3}$/);
     expect(styles.stroke).toContain("255, 24, 82");
@@ -372,18 +379,25 @@ test("ネオンモードでは選択ノードと配下ノードの外周と接�
         animationName: styles.animationName,
         animationDuration: styles.animationDuration,
         filter: styles.filter,
+        glowDelay: styles.getPropertyValue("--selection-spark-glow-delay").trim(),
+        glowDuration: styles.getPropertyValue("--selection-spark-glow-duration").trim(),
         stroke: styles.stroke,
         strokeDasharray: styles.strokeDasharray,
       };
     }),
   );
   expect(new Set(sparkStyles.map((styles) => styles.animationDuration)).size).toBeGreaterThan(1);
+  expect(new Set(sparkStyles.map((styles) => styles.glowDelay)).size).toBe(3);
+  expect(new Set(sparkStyles.map((styles) => styles.glowDuration)).size).toBe(3);
   expect(new Set(sparkStyles.map((styles) => styles.stroke)).size).toBe(1);
-  expect(new Set(sparkStyles.map((styles) => styles.filter)).size).toBe(1);
   for (const styles of sparkStyles) {
-    expect(styles.animationName).toBe("neon-selection-sparks");
+    expect(styles.animationName).toContain("neon-selection-sparks");
+    expect(styles.animationName).toContain("neon-selection-spark-glow");
+    expect(styles.animationDuration.split(",").length).toBe(2);
     expect(styles.filter).toContain("255, 42, 118");
     expect(styles.filter).toContain("255, 0, 54");
+    expect(styles.glowDelay).toMatch(/^-?\d+\.\d{2}s$/);
+    expect(styles.glowDuration).toMatch(/^\d+\.\d{2}s$/);
     expect(styles.stroke).toContain("255, 24, 82");
     expect(styles.strokeDasharray).not.toBe("none");
   }
@@ -396,6 +410,8 @@ test("ネオンモードでは選択ノードと配下ノードの外周と接�
       return {
         animationDelay: styles.animationDelay,
         animationDuration: styles.animationDuration,
+        glowDelay: styles.getPropertyValue("--selection-runner-glow-delay").trim(),
+        glowDuration: styles.getPropertyValue("--selection-runner-glow-duration").trim(),
         phaseJitter: styles.getPropertyValue("--selection-phase-jitter").trim(),
         speedJitter: styles.getPropertyValue("--selection-speed-jitter").trim(),
       };
@@ -405,6 +421,8 @@ test("ネオンモードでは選択ノードと配下ノードの外周と接�
     orbitStyles.map((styles) => ({
       animationDelay: styles.animationDelay,
       animationDuration: styles.animationDuration,
+      glowDelay: styles.glowDelay,
+      glowDuration: styles.glowDuration,
       phaseJitter: styles.phaseJitter,
       speedJitter: styles.speedJitter,
     })),
@@ -415,6 +433,8 @@ test("ネオンモードでは選択ノードと配下ノードの外周と接�
       return {
         animationDelay: styles.animationDelay,
         animationDuration: styles.animationDuration,
+        glowDelay: styles.getPropertyValue("--selection-spark-glow-delay").trim(),
+        glowDuration: styles.getPropertyValue("--selection-spark-glow-duration").trim(),
       };
     }),
   );
@@ -422,6 +442,8 @@ test("ネオンモードでは選択ノードと配下ノードの外周と接�
     sparkStyles.map((styles) => ({
       animationDelay: styles.animationDelay,
       animationDuration: styles.animationDuration,
+      glowDelay: styles.glowDelay,
+      glowDuration: styles.glowDuration,
     })),
   );
 

@@ -2228,7 +2228,8 @@ th {
   stroke-linecap: round;
   filter: var(
     --selection-runner-filter,
-    drop-shadow(0 0 4px rgba(255, 42, 118, 0.9)) drop-shadow(0 0 9px rgba(255, 0, 54, 0.55))
+    drop-shadow(0 0 4px rgba(255, 42, 118, 0.92)) drop-shadow(0 0 9px rgba(255, 0, 54, 0.58))
+      drop-shadow(0 0 15px rgba(255, 0, 54, 0.32))
   );
 }
 
@@ -2240,7 +2241,8 @@ th {
   stroke-linecap: round;
   filter: var(
     --selection-spark-filter,
-    drop-shadow(0 0 3px rgba(255, 42, 118, 0.62)) drop-shadow(0 0 6px rgba(255, 0, 54, 0.5))
+    drop-shadow(0 0 3px rgba(255, 42, 118, 0.68)) drop-shadow(0 0 6px rgba(255, 0, 54, 0.52))
+      drop-shadow(0 0 11px rgba(255, 0, 54, 0.26))
   );
   opacity: 0.68;
 }
@@ -2248,28 +2250,46 @@ th {
 .app-shell.theme-neon [data-orbit-runner="1"] {
   --selection-runner-color: rgba(255, 24, 82, 0.96);
   --selection-runner-dash: 15 85;
-  --selection-runner-filter: drop-shadow(0 0 4px rgba(255, 42, 118, 0.9)) drop-shadow(0 0 9px rgba(255, 0, 54, 0.55));
+  --selection-runner-filter: drop-shadow(0 0 4px rgba(255, 42, 118, 0.92)) drop-shadow(0 0 9px rgba(255, 0, 54, 0.58))
+    drop-shadow(0 0 15px rgba(255, 0, 54, 0.32));
+  --selection-runner-glow-duration: 2.73s;
+  --selection-runner-glow-delay: -0.41s;
   --selection-spark-color: rgba(255, 24, 82, 0.82);
   --selection-spark-dash: 0.8 12 1.1 25 0.7 60.4;
-  --selection-spark-filter: drop-shadow(0 0 3px rgba(255, 42, 118, 0.62)) drop-shadow(0 0 5px rgba(255, 0, 54, 0.5));
+  --selection-spark-filter: drop-shadow(0 0 3px rgba(255, 42, 118, 0.68)) drop-shadow(0 0 5px rgba(255, 0, 54, 0.52))
+    drop-shadow(0 0 10px rgba(255, 0, 54, 0.28));
+  --selection-spark-glow-duration: 1.97s;
+  --selection-spark-glow-delay: -0.23s;
 }
 
 .app-shell.theme-neon [data-orbit-runner="2"] {
   --selection-runner-color: rgba(255, 24, 82, 0.96);
   --selection-runner-dash: 10 90;
-  --selection-runner-filter: drop-shadow(0 0 4px rgba(255, 42, 118, 0.9)) drop-shadow(0 0 9px rgba(255, 0, 54, 0.55));
+  --selection-runner-filter: drop-shadow(0 0 4px rgba(255, 42, 118, 0.92)) drop-shadow(0 0 9px rgba(255, 0, 54, 0.58))
+    drop-shadow(0 0 15px rgba(255, 0, 54, 0.32));
+  --selection-runner-glow-duration: 3.31s;
+  --selection-runner-glow-delay: -1.17s;
   --selection-spark-color: rgba(255, 24, 82, 0.82);
   --selection-spark-dash: 0.6 10 1.5 31 0.6 56.3;
-  --selection-spark-filter: drop-shadow(0 0 3px rgba(255, 42, 118, 0.62)) drop-shadow(0 0 5px rgba(255, 0, 54, 0.5));
+  --selection-spark-filter: drop-shadow(0 0 3px rgba(255, 42, 118, 0.68)) drop-shadow(0 0 5px rgba(255, 0, 54, 0.52))
+    drop-shadow(0 0 10px rgba(255, 0, 54, 0.28));
+  --selection-spark-glow-duration: 2.41s;
+  --selection-spark-glow-delay: -0.89s;
 }
 
 .app-shell.theme-neon [data-orbit-runner="3"] {
   --selection-runner-color: rgba(255, 24, 82, 0.96);
   --selection-runner-dash: 7 93;
-  --selection-runner-filter: drop-shadow(0 0 4px rgba(255, 42, 118, 0.9)) drop-shadow(0 0 9px rgba(255, 0, 54, 0.55));
+  --selection-runner-filter: drop-shadow(0 0 4px rgba(255, 42, 118, 0.92)) drop-shadow(0 0 9px rgba(255, 0, 54, 0.58))
+    drop-shadow(0 0 15px rgba(255, 0, 54, 0.32));
+  --selection-runner-glow-duration: 2.19s;
+  --selection-runner-glow-delay: -1.54s;
   --selection-spark-color: rgba(255, 24, 82, 0.82);
   --selection-spark-dash: 0.5 17 1 22 0.8 58.7;
-  --selection-spark-filter: drop-shadow(0 0 3px rgba(255, 42, 118, 0.62)) drop-shadow(0 0 5px rgba(255, 0, 54, 0.5));
+  --selection-spark-filter: drop-shadow(0 0 3px rgba(255, 42, 118, 0.68)) drop-shadow(0 0 5px rgba(255, 0, 54, 0.52))
+    drop-shadow(0 0 10px rgba(255, 0, 54, 0.28));
+  --selection-spark-glow-duration: 2.86s;
+  --selection-spark-glow-delay: -1.38s;
 }
 
 .app-shell.theme-neon .map-node.selection-root .neon-selection-halo {
@@ -2430,6 +2450,22 @@ th {
   .app-shell.theme-neon .neon-selection-sparks {
     animation: neon-selection-sparks var(--selection-spark-duration, 2.9s) linear
       calc(var(--selection-delay, 0ms) + var(--selection-spark-delay, 0ms)) infinite;
+  }
+
+  .app-shell.theme-neon .map-node.selection-path:not(.completed) .neon-selection-runner {
+    animation:
+      neon-selection-runner var(--selection-runner-duration, 2.9s) linear
+        calc(var(--selection-delay, 0ms) + var(--selection-runner-delay, 0ms)) infinite,
+      neon-selection-runner-glow var(--selection-runner-glow-duration, 2.73s) ease-in-out
+        calc(var(--selection-delay, 0ms) + var(--selection-runner-glow-delay, 0ms)) infinite;
+  }
+
+  .app-shell.theme-neon .map-node.selection-path:not(.completed) .neon-selection-sparks {
+    animation:
+      neon-selection-sparks var(--selection-spark-duration, 2.9s) linear
+        calc(var(--selection-delay, 0ms) + var(--selection-spark-delay, 0ms)) infinite,
+      neon-selection-spark-glow var(--selection-spark-glow-duration, 1.97s) ease-in-out
+        calc(var(--selection-delay, 0ms) + var(--selection-spark-glow-delay, 0ms)) infinite;
   }
 }
 
@@ -2828,5 +2864,67 @@ th {
   100% {
     stroke-dashoffset: -109;
     opacity: 0.34;
+  }
+}
+
+@keyframes neon-selection-runner-glow {
+  0% {
+    opacity: 0.52;
+    filter: drop-shadow(0 0 3px rgba(255, 42, 118, 0.66)) drop-shadow(0 0 7px rgba(255, 0, 54, 0.38))
+      drop-shadow(0 0 12px rgba(255, 0, 54, 0.18));
+  }
+  14% {
+    opacity: 0.96;
+    filter: drop-shadow(0 0 5px rgba(255, 42, 118, 0.98)) drop-shadow(0 0 12px rgba(255, 0, 54, 0.72))
+      drop-shadow(0 0 21px rgba(255, 0, 54, 0.42));
+  }
+  33% {
+    opacity: 0.68;
+    filter: drop-shadow(0 0 4px rgba(255, 42, 118, 0.78)) drop-shadow(0 0 8px rgba(255, 0, 54, 0.44))
+      drop-shadow(0 0 15px rgba(255, 0, 54, 0.26));
+  }
+  57% {
+    opacity: 1;
+    filter: drop-shadow(0 0 6px rgba(255, 42, 118, 1)) drop-shadow(0 0 14px rgba(255, 0, 54, 0.78))
+      drop-shadow(0 0 25px rgba(255, 0, 54, 0.48));
+  }
+  76% {
+    opacity: 0.74;
+    filter: drop-shadow(0 0 4px rgba(255, 42, 118, 0.84)) drop-shadow(0 0 9px rgba(255, 0, 54, 0.5))
+      drop-shadow(0 0 17px rgba(255, 0, 54, 0.3));
+  }
+  100% {
+    opacity: 0.52;
+    filter: drop-shadow(0 0 3px rgba(255, 42, 118, 0.66)) drop-shadow(0 0 7px rgba(255, 0, 54, 0.38))
+      drop-shadow(0 0 12px rgba(255, 0, 54, 0.18));
+  }
+}
+
+@keyframes neon-selection-spark-glow {
+  0% {
+    opacity: 0.26;
+    filter: drop-shadow(0 0 2px rgba(255, 42, 118, 0.48)) drop-shadow(0 0 5px rgba(255, 0, 54, 0.3));
+  }
+  18% {
+    opacity: 0.82;
+    filter: drop-shadow(0 0 4px rgba(255, 42, 118, 0.86)) drop-shadow(0 0 9px rgba(255, 0, 54, 0.58))
+      drop-shadow(0 0 16px rgba(255, 0, 54, 0.34));
+  }
+  39% {
+    opacity: 0.44;
+    filter: drop-shadow(0 0 3px rgba(255, 42, 118, 0.58)) drop-shadow(0 0 6px rgba(255, 0, 54, 0.36));
+  }
+  63% {
+    opacity: 0.9;
+    filter: drop-shadow(0 0 5px rgba(255, 42, 118, 0.92)) drop-shadow(0 0 11px rgba(255, 0, 54, 0.64))
+      drop-shadow(0 0 18px rgba(255, 0, 54, 0.36));
+  }
+  81% {
+    opacity: 0.5;
+    filter: drop-shadow(0 0 3px rgba(255, 42, 118, 0.62)) drop-shadow(0 0 6px rgba(255, 0, 54, 0.38));
+  }
+  100% {
+    opacity: 0.26;
+    filter: drop-shadow(0 0 2px rgba(255, 42, 118, 0.48)) drop-shadow(0 0 5px rgba(255, 0, 54, 0.3));
   }
 }
