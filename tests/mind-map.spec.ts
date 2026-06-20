@@ -175,15 +175,54 @@ test("ネオンモードでは表示変更時に波紋が出て自動で消え�
   await expect(page.locator(".neon-wave-layer")).toHaveCSS("pointer-events", "none");
   await expect(page.locator(".neon-space-lens")).toHaveCount(1);
   await expect(page.locator(".neon-space-grid")).toHaveCount(1);
+  await expect(page.locator(".neon-space-grid-coarse")).toHaveCount(1);
   await expect(page.locator(".neon-space-outline")).toHaveCount(1);
+  await expect(page.locator(".neon-space-secondary")).toHaveCount(1);
   await expect(page.locator(".neon-wave-ring")).toHaveCount(0);
+  const initialWaveBounds = await page.evaluate(() => {
+    const canvas = document.querySelector('[data-testid="mind-map"]') as SVGSVGElement | null;
+    const grid = document.querySelector(".neon-space-grid") as SVGGraphicsElement | null;
+    const outline = document.querySelector(".neon-space-outline") as SVGGraphicsElement | null;
+    const canvasBox = canvas?.viewBox.baseVal;
+    const gridBox = grid?.getBBox();
+    const outlineBox = outline?.getBBox();
+
+    return {
+      canvasWidth: canvasBox?.width ?? 0,
+      canvasHeight: canvasBox?.height ?? 0,
+      gridWidth: gridBox?.width ?? 0,
+      gridHeight: gridBox?.height ?? 0,
+      outlineWidth: outlineBox?.width ?? 0,
+      outlineHeight: outlineBox?.height ?? 0,
+    };
+  });
+  expect(initialWaveBounds.gridWidth).toBeGreaterThan(initialWaveBounds.canvasWidth);
+  expect(initialWaveBounds.gridHeight).toBeGreaterThan(initialWaveBounds.canvasHeight);
+  expect(initialWaveBounds.outlineWidth).toBeGreaterThan(initialWaveBounds.canvasWidth);
+  expect(initialWaveBounds.outlineHeight).toBeGreaterThan(initialWaveBounds.canvasHeight);
   await expect(page.getByTestId("neon-wave")).toHaveCount(0, { timeout: 1600 });
 
   await page.locator('[data-node-id="research"] [data-testid="node-collapse-toggle"]').click();
 
   await expect(page.getByTestId("neon-wave")).toHaveCount(1);
   await expect(page.locator(".neon-space-grid")).toHaveCount(1);
+  await expect(page.locator(".neon-space-grid-coarse")).toHaveCount(1);
   await expect(page.locator(".neon-wave-ring")).toHaveCount(0);
+  const collapsedWaveBounds = await page.evaluate(() => {
+    const canvas = document.querySelector('[data-testid="mind-map"]') as SVGSVGElement | null;
+    const grid = document.querySelector(".neon-space-grid") as SVGGraphicsElement | null;
+    const canvasBox = canvas?.viewBox.baseVal;
+    const gridBox = grid?.getBBox();
+
+    return {
+      canvasWidth: canvasBox?.width ?? 0,
+      canvasHeight: canvasBox?.height ?? 0,
+      gridWidth: gridBox?.width ?? 0,
+      gridHeight: gridBox?.height ?? 0,
+    };
+  });
+  expect(collapsedWaveBounds.gridWidth).toBeGreaterThan(collapsedWaveBounds.canvasWidth);
+  expect(collapsedWaveBounds.gridHeight).toBeGreaterThan(collapsedWaveBounds.canvasHeight);
   await expect(page.locator('[data-node-id="persona"]')).toHaveCount(0);
   await expect(page.getByTestId("neon-wave")).toHaveCount(0, { timeout: 1600 });
 });

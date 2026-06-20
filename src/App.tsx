@@ -127,6 +127,12 @@ type NeonWave = {
   id: number;
   x: number;
   y: number;
+  rx: number;
+  ry: number;
+  gridX: number;
+  gridY: number;
+  gridWidth: number;
+  gridHeight: number;
   kind: "add" | "remove" | "toggle" | "complete";
 };
 
@@ -900,6 +906,13 @@ export function App() {
     () => (layoutMode === "radial" ? layoutRadial(map, collapsedNodeIds) : layoutTree(map, collapsedNodeIds)),
     [layoutMode, map, collapsedNodeIds],
   );
+  const contentBounds = useMemo(() => {
+    const left = Math.min(...layout.nodes.map((node) => node.x));
+    const top = Math.min(...layout.nodes.map((node) => node.y));
+    const right = Math.max(...layout.nodes.map((node) => node.x + nodeDimensions(node, layoutMode).width));
+    const bottom = Math.max(...layout.nodes.map((node) => node.y + nodeDimensions(node, layoutMode).height));
+    return { left, top, right, bottom };
+  }, [layout.nodes, layoutMode]);
   const findPositionedNode = (nodeId: string) => layout.nodes.find((node) => node.id === nodeId);
   const emitNeonWaveAtNode = (node: PositionedNode | undefined, kind: NeonWave["kind"]) => {
     if (themeMode !== "neon" || !node) {
@@ -907,14 +920,34 @@ export function App() {
     }
 
     const size = nodeDimensions(node, layoutMode);
+    const centerX = node.x + size.width / 2;
+    const centerY = node.y + size.height / 2;
+    const visibleLeft = -canvasView.x / canvasView.scale;
+    const visibleTop = -canvasView.y / canvasView.scale;
+    const visibleRight = (layout.width - canvasView.x) / canvasView.scale;
+    const visibleBottom = (layout.height - canvasView.y) / canvasView.scale;
+    const waveLeft = Math.min(0, contentBounds.left, visibleLeft) - 96;
+    const waveTop = Math.min(0, contentBounds.top, visibleTop) - 96;
+    const waveRight = Math.max(layout.width, contentBounds.right, visibleRight) + 96;
+    const waveBottom = Math.max(layout.height, contentBounds.bottom, visibleBottom) + 96;
+    const rx = Math.max(Math.abs(centerX - waveLeft), Math.abs(waveRight - centerX));
+    const ry = Math.max(Math.abs(centerY - waveTop), Math.abs(waveBottom - centerY));
+    const gridInsetX = rx * 1.08;
+    const gridInsetY = ry * 1.08;
     const waveId = nextNeonWaveIdRef.current;
     nextNeonWaveIdRef.current += 1;
     setNeonWaves((currentWaves) => [
       ...currentWaves,
       {
         id: waveId,
-        x: node.x + size.width / 2,
-        y: node.y + size.height / 2,
+        x: centerX,
+        y: centerY,
+        rx,
+        ry,
+        gridX: centerX - gridInsetX,
+        gridY: centerY - gridInsetY,
+        gridWidth: gridInsetX * 2,
+        gridHeight: gridInsetY * 2,
         kind,
       },
     ]);
@@ -937,13 +970,6 @@ export function App() {
   const childCount = selectedSourceNode?.children?.length ?? 0;
   const completedCount = allNodes.filter((node) => node.completed).length;
   const workbenchGridTemplateColumns = `${workbenchWidths.outline}px minmax(${workbenchWidths.canvas}px, 1fr) ${workbenchWidths.property}px ${workbenchWidths.notes}px`;
-  const contentBounds = useMemo(() => {
-    const left = Math.min(...layout.nodes.map((node) => node.x));
-    const top = Math.min(...layout.nodes.map((node) => node.y));
-    const right = Math.max(...layout.nodes.map((node) => node.x + nodeDimensions(node, layoutMode).width));
-    const bottom = Math.max(...layout.nodes.map((node) => node.y + nodeDimensions(node, layoutMode).height));
-    return { left, top, right, bottom };
-  }, [layout.nodes, layoutMode]);
   const isNonLightMode = themeMode !== "light";
   const themeToggleTitle = themeToggleLabel(themeMode);
 
@@ -2129,6 +2155,10 @@ export function App() {
                       <path className="neon-space-grid-line" d="M 12 0 L 0 0 0 12" />
                       <path className="neon-space-grid-cross" d="M 6 0 L 6 12 M 0 6 L 12 6" />
                     </pattern>
+                    <pattern id="neonSpaceCoarseGrid" width="48" height="48" patternUnits="userSpaceOnUse">
+                      <path className="neon-space-grid-coarse-line" d="M 48 0 L 0 0 0 48" />
+                      <path className="neon-space-grid-coarse-cross" d="M 24 0 L 24 48 M 0 24 L 48 24" />
+                    </pattern>
                     <filter id="neonSpaceWarp" x="-18%" y="-18%" width="136%" height="136%">
                       <feTurbulence type="fractalNoise" baseFrequency="0.025 0.075" numOctaves="2" seed="8" result="spaceNoise" />
                       <feDisplacementMap in="SourceGraphic" in2="spaceNoise" scale="12" xChannelSelector="R" yChannelSelector="G" />
@@ -2153,21 +2183,31 @@ export function App() {
                       {neonWaves.map((wave) => (
                         <g key={wave.id} className={`neon-wave ${wave.kind}`} data-testid="neon-wave">
                           <clipPath id={`neon-space-lens-${wave.id}`}>
-                            <ellipse cx={wave.x} cy={wave.y} rx="118" ry="78" />
+                            <ellipse cx={wave.x} cy={wave.y} rx={wave.rx} ry={wave.ry} />
                           </clipPath>
                           <g className="neon-space-lens" clipPath={`url(#neon-space-lens-${wave.id})`}>
                             <rect
                               className="neon-space-grid"
-                              x={wave.x - 132}
-                              y={wave.y - 92}
-                              width="264"
-                              height="184"
+                              x={wave.gridX}
+                              y={wave.gridY}
+                              width={wave.gridWidth}
+                              height={wave.gridHeight}
                               fill="url(#neonSpaceGrid)"
                               filter="url(#neonSpaceWarp)"
                             />
-                            <ellipse className="neon-space-sheen" cx={wave.x} cy={wave.y} rx="96" ry="60" />
+                            <rect
+                              className="neon-space-grid-coarse"
+                              x={wave.gridX}
+                              y={wave.gridY}
+                              width={wave.gridWidth}
+                              height={wave.gridHeight}
+                              fill="url(#neonSpaceCoarseGrid)"
+                              filter="url(#neonSpaceWarp)"
+                            />
+                            <ellipse className="neon-space-sheen" cx={wave.x} cy={wave.y} rx={wave.rx * 0.82} ry={wave.ry * 0.7} />
+                            <ellipse className="neon-space-secondary" cx={wave.x} cy={wave.y} rx={wave.rx * 0.58} ry={wave.ry * 0.48} />
                           </g>
-                          <ellipse className="neon-space-outline" cx={wave.x} cy={wave.y} rx="118" ry="78" />
+                          <ellipse className="neon-space-outline" cx={wave.x} cy={wave.y} rx={wave.rx} ry={wave.ry} />
                         </g>
                       ))}
                     </g>
