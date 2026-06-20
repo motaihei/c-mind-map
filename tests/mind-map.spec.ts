@@ -502,7 +502,7 @@ test("ネオンモードでは選択ノードと配下ノードの外周と接�
       animationDuration: styles.animationDuration,
     };
   });
-  expect(Number.parseFloat(completedRootOrbitStyles.animationDuration)).toBeGreaterThan(Number.parseFloat(orbitStyles[0].animationDuration));
+  expect(Number.parseFloat(completedRootOrbitStyles.animationDuration)).toBeGreaterThan(Number.parseFloat(orbitStyles[0].animationDuration) * 1.8);
 
   const completedOrbitStyles = await page.locator('[data-node-id="persona"] .neon-selection-runner').first().evaluate((runner) => {
     const styles = getComputedStyle(runner);

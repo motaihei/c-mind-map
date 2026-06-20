@@ -2480,8 +2480,8 @@ export function App() {
                         const runnerJitter = pseudoRandomUnit(speedSeed * 31 + runnerIndex * 17 + 7);
                         const sparkJitter = pseudoRandomUnit(speedSeed * 43 + runnerIndex * 29 + 101);
                         const phaseJitter = pseudoRandomUnit(speedSeed * 59 + runnerIndex * 37 + 211);
-                        const runnerSpeedBase = node.completed ? 3.05 : 2.28;
-                        const sparkSpeedBase = node.completed ? 2.62 : 1.92;
+                        const runnerSpeedBase = node.completed ? 5.2 : 2.28;
+                        const sparkSpeedBase = node.completed ? 4.6 : 1.92;
                         const runnerDuration = runnerSpeedBase + runnerIndex * 0.41 + speedSeed * 0.012 + runnerJitter * 0.34;
                         const sparkDuration = sparkSpeedBase + runnerIndex * 0.35 + speedSeed * 0.009 + sparkJitter * 0.28;
                         return {
