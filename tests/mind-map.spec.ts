@@ -355,11 +355,11 @@ test("ネオンモードでは選択ノードと配下ノードの外周と接�
   expect(new Set(orbitStyles.map((styles) => styles.filter)).size).toBe(1);
   for (const styles of orbitStyles) {
     expect(styles.animationName).toBe("neon-selection-runner");
-    expect(styles.filter).toContain("255, 128, 28");
-    expect(styles.filter).toContain("255, 42, 18");
+    expect(styles.filter).toContain("255, 42, 118");
+    expect(styles.filter).toContain("255, 0, 54");
     expect(styles.phaseJitter).toMatch(/^[01]\.\d{3}$/);
     expect(styles.speedJitter).toMatch(/^[01]\.\d{3}$/);
-    expect(styles.stroke).toContain("255, 96, 24");
+    expect(styles.stroke).toContain("255, 24, 82");
     expect(styles.strokeDasharray).not.toBe("none");
     expect(Number.parseFloat(styles.strokeWidth)).toBeLessThanOrEqual(1.7);
   }
@@ -382,9 +382,9 @@ test("ネオンモードでは選択ノードと配下ノードの外周と接�
   expect(new Set(sparkStyles.map((styles) => styles.filter)).size).toBe(1);
   for (const styles of sparkStyles) {
     expect(styles.animationName).toBe("neon-selection-sparks");
-    expect(styles.filter).toContain("255, 128, 28");
-    expect(styles.filter).toContain("255, 42, 18");
-    expect(styles.stroke).toContain("255, 96, 24");
+    expect(styles.filter).toContain("255, 42, 118");
+    expect(styles.filter).toContain("255, 0, 54");
+    expect(styles.stroke).toContain("255, 24, 82");
     expect(styles.strokeDasharray).not.toBe("none");
   }
 
@@ -1557,7 +1557,13 @@ test("ノード状態と開閉状態は次回表示で復元される", async ({
   await page.getByTestId("layout-radial").click();
 
   const researchToggle = page.locator('[data-node-id="research"] [data-testid="node-task-toggle"]');
+  const personaToggle = page.locator('[data-node-id="persona"] [data-testid="node-task-toggle"]');
+  const sceneToggle = page.locator('[data-node-id="scene"] [data-testid="node-task-toggle"]');
   await researchToggle.click();
+  await expect(researchToggle).toHaveAttribute("data-completed", "true");
+  await expect(personaToggle).toHaveAttribute("data-completed", "true");
+  await expect(sceneToggle).toHaveAttribute("data-completed", "true");
+  await expect(page.getByTestId("status-bar")).toContainText("Done: 3");
   await page.locator('[data-node-id="research"]').click({ button: "right" });
   await page.getByTestId("context-toggle-collapse").click();
 
