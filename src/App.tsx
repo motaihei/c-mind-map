@@ -35,6 +35,7 @@ type ThemeMode = "light" | "dark" | "neon";
 const tableNameColumnMinWidth = 180;
 const tableNameColumnMaxWidth = 520;
 const tableNameColumnDefaultWidth = 260;
+const canvasZoomStep = 0.05;
 
 type MindNode = {
   id: string;
@@ -1393,10 +1394,13 @@ export function App() {
     }
 
     const pointer = point.matrixTransform(screenCtm.inverse());
-    const zoomFactor = Math.exp(-event.deltaY * 0.0015);
+    const zoomDirection = Math.sign(event.deltaY);
+    if (zoomDirection === 0) {
+      return;
+    }
 
     setCanvasView((currentView) => {
-      const nextScale = Math.min(2.4, Math.max(0.4, currentView.scale * zoomFactor));
+      const nextScale = Math.min(2.4, Math.max(0.4, currentView.scale - zoomDirection * canvasZoomStep));
       const ratio = nextScale / currentView.scale;
       return clampCanvasView({
         x: pointer.x - (pointer.x - currentView.x) * ratio,

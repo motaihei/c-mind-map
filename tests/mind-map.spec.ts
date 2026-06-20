@@ -1431,6 +1431,20 @@ test("右クリックドラッグでキャンバス全体を移動できる", as
   await expect(layer).not.toHaveAttribute("transform", before ?? "");
 });
 
+test("ホイール1回のキャンバスズームは5%ずつ変化する", async ({ page }) => {
+  const canvasBox = await page.getByTestId("canvas-frame").boundingBox();
+  expect(canvasBox).not.toBeNull();
+
+  await page.mouse.move(canvasBox!.x + canvasBox!.width / 2, canvasBox!.y + canvasBox!.height / 2);
+  await page.mouse.wheel(0, 520);
+
+  await expect(page.getByTestId("status-bar")).toContainText("Zoom: 95%");
+
+  await page.mouse.wheel(0, -520);
+
+  await expect(page.getByTestId("status-bar")).toContainText("Zoom: 100%");
+});
+
 test("ホイール縮小でキャンバスが白画面化しない", async ({ page }) => {
   const canvasBox = await page.getByTestId("canvas-frame").boundingBox();
   expect(canvasBox).not.toBeNull();
