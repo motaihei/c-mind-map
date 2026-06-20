@@ -931,9 +931,11 @@ button {
 }
 
 .property-grid textarea {
-  height: 52px;
+  height: 62px;
+  min-height: 62px;
   resize: none;
   padding: 4px 5px;
+  line-height: 1.35;
 }
 
 .property-grid input:disabled,

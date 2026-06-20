@@ -30,6 +30,30 @@ async function readSharedState(page: import("@playwright/test").Page) {
   return payload.state;
 }
 
+async function clickCanvasBackground(page: import("@playwright/test").Page) {
+  const point = await page.evaluate(() => {
+    const canvas = document.querySelector('[data-testid="mind-map"]');
+    const rect = canvas?.getBoundingClientRect();
+    if (!rect) {
+      return null;
+    }
+
+    for (let y = rect.bottom - 16; y >= rect.top + 16; y -= 18) {
+      for (let x = rect.right - 16; x >= rect.left + 16; x -= 18) {
+        const element = document.elementFromPoint(x, y);
+        if (element instanceof SVGElement && element.classList.contains("canvas-grid")) {
+          return { x, y };
+        }
+      }
+    }
+
+    return null;
+  });
+
+  expect(point).not.toBeNull();
+  await page.mouse.click(point!.x, point!.y);
+}
+
 function findNodeInState(node: any, nodeId: string): any {
   if (node.id === nodeId) {
     return node;
@@ -43,6 +67,15 @@ function findNodeInState(node: any, nodeId: string): any {
   }
 
   return undefined;
+}
+
+function visibleSvgText(selector: string) {
+  const element = document.querySelector(selector);
+  return Array.from(element?.childNodes ?? [])
+    .filter((node) => node.nodeType === Node.TEXT_NODE)
+    .map((node) => node.textContent ?? "")
+    .join("")
+    .trim();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -467,8 +500,14 @@ test("ツリー表示では長いノードテキストが右側バッジと重�
     const label = node?.querySelector(".node-label")?.getBoundingClientRect();
     const detail = node?.querySelector(".node-detail")?.getBoundingClientRect();
     const attachment = node?.querySelector(".attachment-badge")?.getBoundingClientRect();
-    const labelText = node?.querySelector(".node-label")?.textContent ?? "";
-    const detailText = node?.querySelector(".node-detail")?.textContent ?? "";
+    const readVisibleText = (element: Element | null | undefined) =>
+      Array.from(element?.childNodes ?? [])
+        .filter((childNode) => childNode.nodeType === Node.TEXT_NODE)
+        .map((childNode) => childNode.textContent ?? "")
+        .join("")
+        .trim();
+    const labelText = readVisibleText(node?.querySelector(".node-label"));
+    const detailText = readVisibleText(node?.querySelector(".node-detail"));
 
     const overlaps = (first: DOMRect, second: DOMRect) =>
       !(first.right <= second.left || second.right <= first.left || first.bottom <= second.top || second.bottom <= first.top);
@@ -497,6 +536,75 @@ test("ツリー表示では長いノードテキストが右側バッジと重�
   expect(textFit.detailText).toContain("...");
 
   await page.screenshot({ path: "output/playwright/tree-node-text-overlap.png", fullPage: true });
+});
+
+test("プロパティ入力上限とツリー表示の最小表示幅を保つ", async ({ page }) => {
+  await page.locator('[data-node-id="research"]').click();
+
+  const nameInput = page.getByTestId("property-name");
+  const detailInput = page.getByTestId("property-detail");
+  await expect(nameInput).toHaveAttribute("maxlength", "20");
+  await expect(detailInput).toHaveAttribute("maxlength", "100");
+
+  const longName = "あいうえおかきくけこさしすせそたちつてとなに";
+  const longDetail = "説明".repeat(60);
+  await nameInput.fill(longName);
+  await detailInput.fill(longDetail);
+
+  await expect(nameInput).toHaveValue("あいうえおかきくけこさしすせそたちつてと");
+  await expect(detailInput).toHaveValue("説明".repeat(50));
+
+  const propertyMetrics = await detailInput.evaluate((textarea) => {
+    const styles = getComputedStyle(textarea);
+    const lineHeight = parseFloat(styles.lineHeight);
+    const paddingY = parseFloat(styles.paddingTop) + parseFloat(styles.paddingBottom);
+    const borderY = parseFloat(styles.borderTopWidth) + parseFloat(styles.borderBottomWidth);
+    return {
+      height: textarea.getBoundingClientRect().height,
+      threeLineHeight: lineHeight * 3 + paddingY + borderY,
+    };
+  });
+  expect(propertyMetrics.height).toBeGreaterThanOrEqual(propertyMetrics.threeLineHeight - 1);
+
+  const treeMetrics = await page.locator('[data-node-id="research"]').evaluate((node) => {
+    const shape = node.querySelector(".node-shape")?.getBoundingClientRect();
+    const label = node.querySelector(".node-label")?.getBoundingClientRect();
+    const detail = node.querySelector(".node-detail")?.getBoundingClientRect();
+    const firstBadge = node.querySelector(".collapse-badge, .attachment-badge")?.getBoundingClientRect();
+    return {
+      shapeWidth: shape?.width ?? 0,
+      shapeHeight: shape?.height ?? 0,
+      textSlotWidth: label && firstBadge ? firstBadge.left - label.left : 0,
+      detailHeight: detail?.height ?? 0,
+    };
+  });
+  const researchLabelText = await page.evaluate(visibleSvgText, '[data-node-id="research"] .node-label');
+  const researchDetailText = await page.evaluate(visibleSvgText, '[data-node-id="research"] .node-detail');
+
+  expect(treeMetrics.shapeWidth).toBeGreaterThanOrEqual(216);
+  expect(treeMetrics.shapeHeight).toBeGreaterThanOrEqual(44);
+  expect(treeMetrics.textSlotWidth).toBeGreaterThanOrEqual(150);
+  expect(treeMetrics.detailHeight).toBeGreaterThan(8);
+  expect(researchLabelText.startsWith("あいうえおかきくけこ")).toBe(true);
+  expect(researchLabelText).toContain("...");
+  expect(researchDetailText.length).toBeGreaterThan(0);
+
+  await page.locator('[data-node-id="attachment-samples"]').click();
+  await page.getByTestId("property-name").fill(longName);
+  await page.getByTestId("property-detail").fill(longDetail);
+
+  const attachmentMetrics = await page.locator('[data-node-id="attachment-samples"]').evaluate((node) => {
+    const label = node.querySelector(".node-label")?.getBoundingClientRect();
+    const firstBadge = node.querySelector(".collapse-badge, .attachment-badge")?.getBoundingClientRect();
+    return {
+      textSlotWidth: label && firstBadge ? firstBadge.left - label.left : 0,
+    };
+  });
+  const attachmentLabelText = await page.evaluate(visibleSvgText, '[data-node-id="attachment-samples"] .node-label');
+
+  expect(attachmentMetrics.textSlotWidth).toBeGreaterThanOrEqual(150);
+  expect(attachmentLabelText.startsWith("あいうえおかきくけこ")).toBe(true);
+  expect(attachmentLabelText).toContain("...");
 });
 
 test("配下ノード一覧の行クリックで該当ノードへ選択が移る", async ({ page }) => {
@@ -585,6 +693,8 @@ test("右下ツリー表示では親と配下の第一ノードが水平に並�
 test("右下ツリー表示ではエッジが親子ノードの外枠につながる", async ({ page }) => {
   const rootTransform = await page.locator('[data-node-id="root"]').getAttribute("transform");
   const researchTransform = await page.locator('[data-node-id="research"]').getAttribute("transform");
+  const rootShape = page.locator('[data-node-id="root"] .node-shape');
+  const researchShape = page.locator('[data-node-id="research"] .node-shape');
   const edgePath = await page.locator(".edges path").first().getAttribute("d");
 
   expect(rootTransform).not.toBeNull();
@@ -599,10 +709,13 @@ test("右下ツリー表示ではエッジが親子ノードの外枠につな�
   expect(researchMatch).not.toBeNull();
   expect(edgeMatch).not.toBeNull();
 
-  const rootRightX = Number(rootMatch![1]) + 124;
-  const rootCenterY = Number(rootMatch![2]) + 18;
+  const rootWidth = Number(await rootShape.getAttribute("width"));
+  const rootHeight = Number(await rootShape.getAttribute("height"));
+  const researchHeight = Number(await researchShape.getAttribute("height"));
+  const rootRightX = Number(rootMatch![1]) + rootWidth;
+  const rootCenterY = Number(rootMatch![2]) + rootHeight / 2;
   const researchLeftX = Number(researchMatch![1]);
-  const researchCenterY = Number(researchMatch![2]) + 18;
+  const researchCenterY = Number(researchMatch![2]) + researchHeight / 2;
 
   expect(Number(edgeMatch![1])).toBeCloseTo(rootRightX, 5);
   expect(Number(edgeMatch![2])).toBeCloseTo(rootCenterY, 5);
@@ -792,18 +905,15 @@ test("キャンバスの空白を左クリックするとノード選択を解�
   await expect(page.locator('[data-node-id="research"]')).toHaveClass(/selected/);
   await expect(page.getByText("選択: 調査")).toBeVisible();
 
-  const canvasBox = await page.getByTestId("mind-map").boundingBox();
-  expect(canvasBox).not.toBeNull();
-  await page.mouse.click(canvasBox!.x + 20, canvasBox!.y + 20);
+  await clickCanvasBackground(page);
 
   await expect(page.locator('[data-node-id="research"]')).not.toHaveClass(/selected/);
   await expect(page.getByText("選択: なし")).toBeVisible();
 });
 
 test("ノード未選択時はプロパティ欄が空欄で編集できない", async ({ page }) => {
-  const canvasBox = await page.getByTestId("mind-map").boundingBox();
-  expect(canvasBox).not.toBeNull();
-  await page.mouse.click(canvasBox!.x + 20, canvasBox!.y + 20);
+  await page.locator('[data-node-id="research"]').click();
+  await clickCanvasBackground(page);
 
   const propertyFields = page.locator(".property-grid input, .property-grid textarea, .property-grid select");
   await expect(propertyFields).toHaveCount(6);

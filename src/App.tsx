@@ -222,8 +222,10 @@ const baseMap: MindNode = {
   ],
 };
 
-const nodeWidth = 124;
-const nodeHeight = 36;
+const maxNodeLabelLength = 20;
+const maxNodeDetailLength = 100;
+const nodeWidth = 216;
+const nodeHeight = 44;
 const radialMinNodeWidth = 150;
 const radialNodeHeight = 48;
 const radialNodePaddingX = 16;
@@ -236,8 +238,8 @@ const treeTextX = 20;
 const treeBadgeSize = 12;
 const treeBadgeGap = 3;
 const nodeTextBadgeGap = 5;
-const treeColumnGap = 160;
-const treeRowGap = 52;
+const treeColumnGap = 256;
+const treeRowGap = 60;
 const minWorkbenchWidths: WorkbenchWidths = {
   outline: 180,
   property: 220,
@@ -255,6 +257,18 @@ const defaultDetailPanelCollapsed: DetailPanelCollapsedState = {
 
 function layoutStatusLabel(layoutMode: LayoutMode) {
   return layoutMode === "table" ? "階層表示" : layoutMode;
+}
+
+function clampText(value: string, maxLength: number) {
+  return Array.from(value).slice(0, maxLength).join("");
+}
+
+function nodeDisplayLabel(node: MindNode) {
+  return clampText(node.label, maxNodeLabelLength);
+}
+
+function nodeDisplayDetail(node: MindNode) {
+  return clampText(node.detail, maxNodeDetailLength);
 }
 
 function flattenNodes(root: MindNode) {
@@ -564,8 +578,8 @@ function radialNodeWidth(node: MindNode) {
   const badgeCount = (node.attachments?.length ? 1 : 0) + (node.children?.length ? 1 : 0);
   const badgeWidth = badgeCount > 0 ? badgeCount * radialBadgeSize + (badgeCount - 1) * radialBadgeGap + radialNodePaddingX : 0;
   const contentWidth = Math.max(
-    estimatedTextWidth(node.label, radialLabelCharWidth),
-    estimatedTextWidth(node.detail, radialDetailCharWidth),
+    estimatedTextWidth(nodeDisplayLabel(node), radialLabelCharWidth),
+    estimatedTextWidth(nodeDisplayDetail(node), radialDetailCharWidth),
   );
 
   return Math.max(radialMinNodeWidth, radialTextX + contentWidth + radialNodePaddingX + badgeWidth);
@@ -1879,19 +1893,21 @@ export function App() {
   };
 
   const updateNodeLabel = (nodeId: string, label: string) => {
+    const nextLabel = clampText(label, maxNodeLabelLength);
     updateActiveMap((currentMap) =>
       updateNode(currentMap, nodeId, (node) => ({
         ...node,
-        label,
+        label: nextLabel,
       })),
     );
   };
 
   const updateNodeDetail = (nodeId: string, detail: string) => {
+    const nextDetail = clampText(detail, maxNodeDetailLength);
     updateActiveMap((currentMap) =>
       updateNode(currentMap, nodeId, (node) => ({
         ...node,
-        detail,
+        detail: nextDetail,
       })),
     );
   };
@@ -2382,11 +2398,11 @@ export function App() {
                       const hasChildren = Boolean(findNode(map, node.id)?.children?.length);
                       const isRadial = layoutMode === "radial";
                       const nodeSize = nodeDimensions(node, layoutMode);
-                      const taskTogglePosition = isRadial ? "translate(12, 13)" : "translate(5, 5)";
+                      const taskTogglePosition = isRadial ? "translate(12, 13)" : "translate(5, 7)";
                       const textX = isRadial ? radialTextX : treeTextX;
-                      const labelY = isRadial ? 19 : 14;
-                      const detailY = isRadial ? 33 : 27;
-                      const badgeY = isRadial ? 18 : 4;
+                      const labelY = isRadial ? 19 : 17;
+                      const detailY = isRadial ? 33 : 33;
+                      const badgeY = isRadial ? 18 : 6;
                       const collapseBadgeX = nodeSize.width - (isRadial ? radialNodePaddingX + radialBadgeSize : 16);
                       const attachmentBadgeX = isRadial
                         ? collapseBadgeX - (hasChildren ? radialBadgeSize + radialBadgeGap : 0)
@@ -2397,8 +2413,10 @@ export function App() {
                           ? collapseBadgeX
                           : nodeSize.width - (isRadial ? radialNodePaddingX : treeBadgeGap + treeBadgeSize);
                       const availableTextWidth = Math.max(0, firstBadgeX - nodeTextBadgeGap - textX);
-                      const displayLabel = truncateSvgText(node.label, availableTextWidth, isRadial ? 11 : 12, true);
-                      const displayDetail = truncateSvgText(node.detail, availableTextWidth, isRadial ? 9 : 10);
+                      const safeLabel = nodeDisplayLabel(node);
+                      const safeDetail = nodeDisplayDetail(node);
+                      const displayLabel = truncateSvgText(safeLabel, availableTextWidth, isRadial ? 11 : 12, true);
+                      const displayDetail = truncateSvgText(safeDetail, availableTextWidth, isRadial ? 9 : 10);
                       const selectedPathDepth = selectedPathDepths.get(node.id);
                       const isSelectedPathNode = themeMode === "neon" && selectedPathDepth !== undefined;
                       const selectionDelay = `${Math.min(selectedPathDepth ?? 0, 6) * 140 + (node.index % 3) * 38}ms`;
@@ -2607,8 +2625,9 @@ export function App() {
                   <span>名称</span>
                   <input
                     data-testid="property-name"
-                    value={selectedSourceNode?.label ?? ""}
+                    value={selectedSourceNode ? clampText(selectedSourceNode.label, maxNodeLabelLength) : ""}
                     disabled={!selectedSourceNode}
+                    maxLength={maxNodeLabelLength}
                     onChange={(event) => selectedSourceNode && updateNodeLabel(selectedSourceNode.id, event.target.value)}
                   />
                 </label>
@@ -2616,8 +2635,10 @@ export function App() {
                   <span>説明</span>
                   <textarea
                     data-testid="property-detail"
-                    value={selectedSourceNode?.detail ?? ""}
+                    value={selectedSourceNode ? clampText(selectedSourceNode.detail, maxNodeDetailLength) : ""}
                     disabled={!selectedSourceNode}
+                    maxLength={maxNodeDetailLength}
+                    rows={3}
                     onChange={(event) => selectedSourceNode && updateNodeDetail(selectedSourceNode.id, event.target.value)}
                   />
                 </label>
