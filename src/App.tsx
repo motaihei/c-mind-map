@@ -1046,6 +1046,10 @@ export function App() {
     neonCompletionPulseTimeoutsRef.current.push(timeoutId);
   };
   const selectedSourceNode = selectedId ? findNode(map, selectedId) : undefined;
+  const selectedPathDepths = useMemo(
+    () => (selectedSourceNode ? collectDescendantDepths(selectedSourceNode) : new Map<string, number>()),
+    [selectedSourceNode],
+  );
   const selectedNode = selectedId ? allNodes.find((node) => node.id === selectedId) : undefined;
   const contextMenuNode = contextMenu ? findNode(map, contextMenu.nodeId) : undefined;
   const rootTabMenuMap = rootTabMenu ? maps.find((candidate) => candidate.id === rootTabMenu.mapId) : undefined;
@@ -2358,12 +2362,17 @@ export function App() {
                       const availableTextWidth = Math.max(0, firstBadgeX - nodeTextBadgeGap - textX);
                       const displayLabel = truncateSvgText(node.label, availableTextWidth, isRadial ? 11 : 12, true);
                       const displayDetail = truncateSvgText(node.detail, availableTextWidth, isRadial ? 9 : 10);
+                      const selectedPathDepth = selectedPathDepths.get(node.id);
+                      const isSelectedPathNode = themeMode === "neon" && selectedPathDepth !== undefined;
+                      const selectionDelay = `${Math.min(selectedPathDepth ?? 0, 6) * 140 + (node.index % 3) * 38}ms`;
                       return (
                       <g
                         key={node.id}
                         data-node-id={node.id}
-                        className={`map-node depth-${node.depth} ${selectedId === node.id ? "selected" : ""} ${isCollapsed ? "collapsed" : ""} ${node.completed ? "completed" : ""} ${matchingNodeIds.has(node.id) ? "search-hit" : ""}`}
+                        data-selection-depth={isSelectedPathNode ? selectedPathDepth : undefined}
+                        className={`map-node depth-${node.depth} ${selectedId === node.id ? "selected" : ""} ${isSelectedPathNode ? "selection-path" : ""} ${selectedPathDepth === 0 ? "selection-root" : ""} ${isCollapsed ? "collapsed" : ""} ${node.completed ? "completed" : ""} ${matchingNodeIds.has(node.id) ? "search-hit" : ""}`}
                         transform={`translate(${node.x}, ${node.y})`}
+                        style={{ "--selection-delay": selectionDelay } as CSSProperties}
                         onClick={(event) => selectNodeFromMap(node.id, event)}
                         onContextMenu={(event) => openNodeMenu(node.id, event)}
                         tabIndex={0}
@@ -2381,6 +2390,68 @@ export function App() {
                           />
                         ) : (
                           <rect className="node-shape" width={nodeSize.width} height={nodeSize.height} rx="3" />
+                        )}
+                        {isSelectedPathNode && (
+                          <g className="neon-selection-orbit" data-testid="neon-selection-orbit" aria-hidden="true">
+                            {layoutMode === "radial" ? (
+                              <>
+                                <ellipse
+                                  className="neon-selection-halo"
+                                  cx={nodeSize.width / 2}
+                                  cy={nodeSize.height / 2}
+                                  rx={nodeSize.width / 2 + 4}
+                                  ry={nodeSize.height / 2 + 4}
+                                  pathLength={100}
+                                />
+                                <ellipse
+                                  className="neon-selection-runner"
+                                  cx={nodeSize.width / 2}
+                                  cy={nodeSize.height / 2}
+                                  rx={nodeSize.width / 2 + 4}
+                                  ry={nodeSize.height / 2 + 4}
+                                  pathLength={100}
+                                />
+                                <ellipse
+                                  className="neon-selection-sparks"
+                                  cx={nodeSize.width / 2}
+                                  cy={nodeSize.height / 2}
+                                  rx={nodeSize.width / 2 + 5.4}
+                                  ry={nodeSize.height / 2 + 5.4}
+                                  pathLength={100}
+                                />
+                              </>
+                            ) : (
+                              <>
+                                <rect
+                                  className="neon-selection-halo"
+                                  x="-3"
+                                  y="-3"
+                                  width={nodeSize.width + 6}
+                                  height={nodeSize.height + 6}
+                                  rx="5"
+                                  pathLength={100}
+                                />
+                                <rect
+                                  className="neon-selection-runner"
+                                  x="-3"
+                                  y="-3"
+                                  width={nodeSize.width + 6}
+                                  height={nodeSize.height + 6}
+                                  rx="5"
+                                  pathLength={100}
+                                />
+                                <rect
+                                  className="neon-selection-sparks"
+                                  x="-4.4"
+                                  y="-4.4"
+                                  width={nodeSize.width + 8.8}
+                                  height={nodeSize.height + 8.8}
+                                  rx="6"
+                                  pathLength={100}
+                                />
+                              </>
+                            )}
+                          </g>
                         )}
                         <g
                           className="task-toggle"

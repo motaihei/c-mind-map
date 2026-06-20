@@ -272,6 +272,94 @@ test("ネオンモードではノードクリック地点を波源にした空�
   await expect(page.getByTestId("neon-wave")).toHaveCount(0, { timeout: 1600 });
 });
 
+test("ネオンモードでは選択ノードと配下ノードの外周に控えめな巡回発光線が出る", async ({ page }) => {
+  await expect(page.getByTestId("neon-selection-orbit")).toHaveCount(0);
+
+  await page.getByTestId("toggle-theme").click();
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "dark");
+  await page.locator('[data-node-id="research"]').click();
+  await expect(page.getByTestId("neon-selection-orbit")).toHaveCount(0);
+
+  await page.getByTestId("toggle-theme").click();
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "neon");
+
+  await expect(page.getByTestId("neon-selection-orbit")).toHaveCount(3);
+  await expect(page.locator('[data-node-id="research"]')).toHaveClass(/selection-root/);
+  await expect(page.locator('[data-node-id="persona"]')).toHaveClass(/selection-path/);
+  await expect(page.locator('[data-node-id="scene"]')).toHaveClass(/selection-path/);
+  await expect(page.locator('[data-node-id="persona"]')).toHaveAttribute("data-selection-depth", "1");
+  await expect(page.locator('[data-node-id="output"] .neon-selection-orbit')).toHaveCount(0);
+
+  const orbitStyles = await page.locator('[data-node-id="research"] .neon-selection-runner').evaluate((runner) => {
+    const styles = getComputedStyle(runner);
+    return {
+      animationName: styles.animationName,
+      stroke: styles.stroke,
+      strokeDasharray: styles.strokeDasharray,
+      strokeWidth: styles.strokeWidth,
+    };
+  });
+  expect(orbitStyles.animationName).toBe("neon-selection-runner");
+  expect(orbitStyles.stroke).toContain("230, 255, 255");
+  expect(orbitStyles.strokeDasharray).not.toBe("none");
+  expect(Number.parseFloat(orbitStyles.strokeWidth)).toBeLessThanOrEqual(1.7);
+
+  const sparkStyles = await page.locator('[data-node-id="research"] .neon-selection-sparks').evaluate((sparks) => {
+    const styles = getComputedStyle(sparks);
+    return {
+      animationName: styles.animationName,
+      stroke: styles.stroke,
+      strokeDasharray: styles.strokeDasharray,
+    };
+  });
+  expect(sparkStyles.animationName).toBe("neon-selection-sparks");
+  expect(sparkStyles.stroke).toContain("255, 245, 190");
+  expect(sparkStyles.strokeDasharray).not.toBe("none");
+
+  const descendantOrbitOpacity = await page.locator('[data-node-id="persona"] .neon-selection-orbit').evaluate((orbit) => {
+    return Number.parseFloat(getComputedStyle(orbit).opacity);
+  });
+  expect(descendantOrbitOpacity).toBeGreaterThanOrEqual(0.75);
+
+  await page.locator('[data-node-id="research"] [data-testid="node-task-toggle"]').click();
+  await expect(page.locator('[data-node-id="persona"]')).toHaveClass(/completed/);
+  await expect(page.getByTestId("neon-selection-orbit")).toHaveCount(3);
+
+  const completedDescendantStyles = await page.locator('[data-node-id="persona"] > .node-shape').evaluate((shape) => {
+    const styles = getComputedStyle(shape);
+    return {
+      fill: styles.fill,
+      stroke: styles.stroke,
+      filter: styles.filter,
+    };
+  });
+  expect(completedDescendantStyles.fill).toContain("17, 25, 34");
+  expect(completedDescendantStyles.stroke).toContain("92, 111, 122");
+  expect(completedDescendantStyles.stroke).not.toContain("166, 255, 77");
+  expect(completedDescendantStyles.filter).not.toContain("166, 255, 77");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const reducedMotionStyles = await page.locator('[data-node-id="research"] .neon-selection-runner').evaluate((runner) => {
+    const styles = getComputedStyle(runner);
+    return {
+      animationDuration: styles.animationDuration,
+      animationIterationCount: styles.animationIterationCount,
+    };
+  });
+  expect(reducedMotionStyles.animationDuration).toMatch(/^(0\.01ms|1e-05s)$/);
+  expect(reducedMotionStyles.animationIterationCount).toBe("1");
+
+  const reducedSparkStyles = await page.locator('[data-node-id="research"] .neon-selection-sparks').evaluate((sparks) => {
+    const styles = getComputedStyle(sparks);
+    return {
+      animationDuration: styles.animationDuration,
+      animationIterationCount: styles.animationIterationCount,
+    };
+  });
+  expect(reducedSparkStyles.animationDuration).toMatch(/^(0\.01ms|1e-05s)$/);
+  expect(reducedSparkStyles.animationIterationCount).toBe("1");
+});
+
 test("ネオンモードでは親ノード完了時に配下エッジへ伝播パルスが走る", async ({ page }) => {
   await page.getByTestId("toggle-theme").click();
   await page.getByTestId("toggle-theme").click();
