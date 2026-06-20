@@ -214,6 +214,7 @@ const baseMap: MindNode = {
       id: "research",
       label: "調査",
       detail: "利用者と課題",
+      notes: "初回ヒアリングで出た課題と、次に深掘りする観点を残すためのメモです。",
       children: [
         { id: "persona", label: "利用者像", detail: "誰が使うか" },
         { id: "scene", label: "利用場面", detail: "いつ開くか" },
@@ -224,8 +225,33 @@ const baseMap: MindNode = {
       label: "構造",
       detail: "ノードと関係",
       children: [
-        { id: "node", label: "ノード編集", detail: "追加と名称変更" },
-        { id: "link", label: "接続線", detail: "親子を見せる" },
+        {
+          id: "node",
+          label: "ノード編集",
+          detail: "追加と名称変更",
+          children: [
+            {
+              id: "node-long-label",
+              label: "長い名称の検証ノード",
+              detail: "ツリーと放射状表示でラベル省略や選択時の見え方を確認する",
+            },
+            {
+              id: "node-detail-long",
+              label: "長文説明",
+              detail: "詳細欄に長めの文章を入れたとき、ノード内表示とプロパティ欄の読みやすさを確認するためのサンプル",
+              notes: "説明文の折り返し、一覧表示、Markdown出力での扱いを確認する。",
+            },
+          ],
+        },
+        {
+          id: "link",
+          label: "接続線",
+          detail: "親子を見せる",
+          children: [
+            { id: "link-cross-ref", label: "複数種類の関連線", detail: "参照と依存の違い" },
+            { id: "link-done-sample", label: "完了済み依存確認", detail: "完了状態の見た目", completed: true },
+          ],
+        },
       ],
     },
     {
@@ -233,17 +259,56 @@ const baseMap: MindNode = {
       label: "出力",
       detail: "共有と保存",
       children: [
-        { id: "file", label: "ファイル保存", detail: "ローカル管理" },
-        { id: "export", label: "画像出力", detail: "PNG / SVG" },
+        {
+          id: "file",
+          label: "ファイル保存",
+          detail: "ローカル管理",
+          children: [
+            {
+              id: "file-local-policy",
+              label: "保存先ルール",
+              detail: "ローカル保存と作業フォルダーを分ける",
+              attachments: [
+                { type: "file", path: "サンプル/保存方針.md", name: "保存方針.md" },
+                { type: "folder", path: "サンプル/出力フォルダー", name: "出力フォルダー" },
+              ],
+            },
+            {
+              id: "file-history-notes",
+              label: "履歴メモ",
+              detail: "自動保存の確認",
+              notes: "保存失敗時の復元手順と、差分確認の観点をここに残す。",
+            },
+          ],
+        },
+        {
+          id: "export",
+          label: "画像出力",
+          detail: "PNG / SVG",
+          children: [
+            { id: "export-png", label: "PNG出力設定", detail: "余白と倍率" },
+            { id: "export-markdown", label: "Markdown構造化出力", detail: "階層番号と状態" },
+          ],
+        },
         {
           id: "attachment-samples",
           label: "紐づきファイルサンプル",
-          detail: "4種類の添付確認",
+          detail: "複数種類の添付確認",
+          notes: "ローカルファイル、URL、フォルダーを混ぜて、詳細パネルと右クリックメニューの挙動を確認する。",
           attachments: [
             { type: "file", path: "サンプル/添付サンプル.md", name: "添付サンプル.md" },
             { type: "file", path: "サンプル/添付サンプル.txt", name: "添付サンプル.txt" },
             { type: "file", path: "サンプル/添付サンプル.xlsx", name: "添付サンプル.xlsx" },
             { type: "file", path: "サンプル/添付サンプル.bin", name: "添付サンプル.bin" },
+            { type: "url", url: "https://example.com/specification", name: "仕様確認URL" },
+            { type: "url", url: "https://example.com/review-notes", name: "レビュー記録URL" },
+            { type: "folder", path: "サンプル/関連資料", name: "関連資料フォルダー" },
+            { type: "folder", path: "サンプル/画像素材", name: "画像素材フォルダー" },
+          ],
+          children: [
+            { id: "attachment-local-files", label: "ローカル複数ファイル", detail: "文書と表計算を混在" },
+            { id: "attachment-reference-urls", label: "参照URL", detail: "外部仕様とレビュー" },
+            { id: "attachment-folders", label: "関連フォルダー", detail: "資料と素材置き場" },
           ],
         },
       ],
@@ -253,8 +318,21 @@ const baseMap: MindNode = {
       label: "表示",
       detail: "切り替え可能",
       children: [
-        { id: "radial", label: "放射状", detail: "周囲に広げる" },
-        { id: "tree", label: "右下ツリー", detail: "階層を読む" },
+        {
+          id: "radial",
+          label: "放射状",
+          detail: "周囲に広げる",
+          children: [{ id: "radial-density", label: "密集時の余白確認", detail: "重なり回避" }],
+        },
+        {
+          id: "tree",
+          label: "右下ツリー",
+          detail: "階層を読む",
+          children: [
+            { id: "tree-list-row", label: "一覧行の階層ガイド", detail: "罫線と番号" },
+            { id: "tree-deep-branch", label: "深い枝の表示", detail: "孫ノード以降の確認" },
+          ],
+        },
       ],
     },
   ],
