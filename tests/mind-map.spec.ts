@@ -496,6 +496,14 @@ test("ネオンモードでは選択ノードと配下ノードの外周と接�
   expect(completedDescendantStyles.stroke).not.toContain("166, 255, 77");
   expect(completedDescendantStyles.filter).not.toContain("166, 255, 77");
 
+  const completedRootOrbitStyles = await page.locator('[data-node-id="research"] .neon-selection-runner').first().evaluate((runner) => {
+    const styles = getComputedStyle(runner);
+    return {
+      animationDuration: styles.animationDuration,
+    };
+  });
+  expect(Number.parseFloat(completedRootOrbitStyles.animationDuration)).toBeGreaterThan(Number.parseFloat(orbitStyles[0].animationDuration));
+
   const completedOrbitStyles = await page.locator('[data-node-id="persona"] .neon-selection-runner').first().evaluate((runner) => {
     const styles = getComputedStyle(runner);
     return {
