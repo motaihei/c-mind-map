@@ -1633,6 +1633,7 @@ th {
   --neon-node: #0d1928;
   --neon-node-selected: #102d3d;
   --neon-node-completed: #111922;
+  --neon-node-completed-border: rgba(92, 111, 122, 0.78);
   --neon-grid: rgba(40, 239, 255, 0.16);
   color: var(--neon-text);
   background:
@@ -2143,8 +2144,33 @@ th {
 .app-shell.theme-neon .map-node.completed > .node-shape,
 .app-shell.theme-neon .mind-map.radial .map-node.completed > .node-shape {
   fill: var(--neon-node-completed);
-  stroke: var(--neon-lime);
-  filter: drop-shadow(0 0 8px rgba(166, 255, 77, 0.5));
+  stroke: var(--neon-node-completed-border);
+  filter: drop-shadow(0 0 4px rgba(92, 111, 122, 0.2));
+  stroke-width: 1.2;
+}
+
+.app-shell.theme-neon .map-node.completed.selected .node-shape,
+.app-shell.theme-neon .mind-map.radial .map-node.completed.selected .node-shape {
+  fill: var(--neon-node-selected);
+  stroke: #7ef7ff;
+  filter: drop-shadow(0 0 10px rgba(40, 239, 255, 0.82));
+  stroke-width: 2.4;
+}
+
+.app-shell.theme-neon .map-node.completed.search-hit .node-shape,
+.app-shell.theme-neon .mind-map.radial .map-node.completed.search-hit .node-shape {
+  fill: #2a1430;
+  stroke: var(--neon-magenta);
+  filter: drop-shadow(0 0 10px rgba(255, 79, 216, 0.72));
+  stroke-width: 2.1;
+}
+
+.app-shell.theme-neon .map-node.completed.selected.search-hit .node-shape,
+.app-shell.theme-neon .mind-map.radial .map-node.completed.selected.search-hit .node-shape {
+  fill: #30203a;
+  stroke: #ffd6f5;
+  filter: drop-shadow(0 0 12px rgba(255, 79, 216, 0.78));
+  stroke-width: 2.5;
 }
 
 .app-shell.theme-neon .node-label {

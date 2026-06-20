@@ -289,8 +289,33 @@ test("ネオンモードでは親ノード完了時に配下エッジへ伝播�
   await expect(page.locator('[data-node-id="research"] [data-testid="node-task-toggle"]')).toHaveAttribute("data-completed", "true");
   await expect(page.locator('[data-node-id="persona"] [data-testid="node-task-toggle"]')).toHaveAttribute("data-completed", "true");
   await expect(page.locator('[data-node-id="scene"] [data-testid="node-task-toggle"]')).toHaveAttribute("data-completed", "true");
+  const completedNodeStyles = await page.locator('[data-node-id="persona"] > .node-shape').evaluate((shape) => {
+    const styles = getComputedStyle(shape);
+    return {
+      fill: styles.fill,
+      filter: styles.filter,
+      stroke: styles.stroke,
+      strokeWidth: styles.strokeWidth,
+    };
+  });
+  expect(completedNodeStyles.fill).toContain("17, 25, 34");
+  expect(completedNodeStyles.stroke).toContain("92, 111, 122");
+  expect(completedNodeStyles.stroke).not.toContain("166, 255, 77");
+  expect(completedNodeStyles.filter).not.toContain("166, 255, 77");
+  expect(completedNodeStyles.strokeWidth).toBe("1.2px");
   await expect(page.getByTestId("status-bar")).toContainText("Done: 3");
   await expect(page.getByTestId("neon-completion-pulse")).toHaveCount(0, { timeout: 1800 });
+
+  await page.locator('[data-node-id="research"]').click();
+  const selectedCompletedNodeStyles = await page.locator('[data-node-id="research"] > .node-shape').evaluate((shape) => {
+    const styles = getComputedStyle(shape);
+    return {
+      stroke: styles.stroke,
+      strokeWidth: styles.strokeWidth,
+    };
+  });
+  expect(selectedCompletedNodeStyles.stroke).toContain("126, 247, 255");
+  expect(selectedCompletedNodeStyles.strokeWidth).toBe("2.4px");
 });
 
 test("ツリー表示では長いノードテキストが右側バッジと重ならない", async ({ page }) => {
