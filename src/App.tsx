@@ -117,6 +117,13 @@ type DetailPanelId = "property" | "files" | "children";
 
 type DetailPanelCollapsedState = Record<DetailPanelId, boolean>;
 
+type NeonSettings = {
+  edgeColor: string;
+  selectionFlowColor: string;
+  incompleteOrbitColor: string;
+  completedOrbitColor: string;
+};
+
 type ContextMenuState = {
   nodeId: string;
   x: number;
@@ -268,7 +275,14 @@ const minWorkbenchWidths: WorkbenchWidths = {
 };
 const storageKey = "c-mind-map:state:v1";
 const themeStorageKey = "c-mind-map:theme:v1";
+const neonSettingsStorageKey = "c-mind-map:neon-settings:v1";
 const stateServerUrl = "http://127.0.0.1:5174";
+const defaultNeonSettings: NeonSettings = {
+  edgeColor: "#28efff",
+  selectionFlowColor: "#e6ffff",
+  incompleteOrbitColor: "#ff1852",
+  completedOrbitColor: "#e6ffff",
+};
 const defaultDetailPanelCollapsed: DetailPanelCollapsedState = {
   property: false,
   files: false,
@@ -536,6 +550,54 @@ function loadPersistedTheme(): ThemeMode {
 
   const persistedTheme = window.localStorage.getItem(themeStorageKey);
   return persistedTheme === "dark" || persistedTheme === "neon" ? persistedTheme : "light";
+}
+
+function isHexColor(value: unknown): value is string {
+  return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value);
+}
+
+function normalizeNeonSettings(value: unknown): NeonSettings {
+  if (!value || typeof value !== "object") {
+    return defaultNeonSettings;
+  }
+
+  const candidate = value as Partial<NeonSettings>;
+  return {
+    edgeColor: isHexColor(candidate.edgeColor) ? candidate.edgeColor : defaultNeonSettings.edgeColor,
+    selectionFlowColor: isHexColor(candidate.selectionFlowColor)
+      ? candidate.selectionFlowColor
+      : defaultNeonSettings.selectionFlowColor,
+    incompleteOrbitColor: isHexColor(candidate.incompleteOrbitColor)
+      ? candidate.incompleteOrbitColor
+      : defaultNeonSettings.incompleteOrbitColor,
+    completedOrbitColor: isHexColor(candidate.completedOrbitColor)
+      ? candidate.completedOrbitColor
+      : defaultNeonSettings.completedOrbitColor,
+  };
+}
+
+function loadPersistedNeonSettings(): NeonSettings {
+  if (typeof window === "undefined") {
+    return defaultNeonSettings;
+  }
+
+  try {
+    const savedSettings = window.localStorage.getItem(neonSettingsStorageKey);
+    return savedSettings ? normalizeNeonSettings(JSON.parse(savedSettings)) : defaultNeonSettings;
+  } catch {
+    return defaultNeonSettings;
+  }
+}
+
+function areNeonSettingsDefault(settings: NeonSettings) {
+  return Object.entries(defaultNeonSettings).every(
+    ([key, value]) => settings[key as keyof NeonSettings].toLowerCase() === value,
+  );
+}
+
+function hexToRgbTriplet(hexColor: string) {
+  const value = hexColor.slice(1);
+  return `${Number.parseInt(value.slice(0, 2), 16)} ${Number.parseInt(value.slice(2, 4), 16)} ${Number.parseInt(value.slice(4, 6), 16)}`;
 }
 
 function nextThemeMode(themeMode: ThemeMode): ThemeMode {
@@ -964,6 +1026,8 @@ export function App() {
     initialState.detailPanelCollapsed,
   );
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => loadPersistedTheme());
+  const [neonSettings, setNeonSettings] = useState<NeonSettings>(() => loadPersistedNeonSettings());
+  const [isNeonSettingsCollapsed, setIsNeonSettingsCollapsed] = useState(true);
   const [neonWaves, setNeonWaves] = useState<NeonWave[]>([]);
   const [neonCompletionPulses, setNeonCompletionPulses] = useState<NeonCompletionPulse[]>([]);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -1036,6 +1100,42 @@ export function App() {
     width: Math.max(layout.width, Math.ceil(canvasViewportSize?.width ?? 0)),
     height: Math.max(layout.height, Math.ceil(canvasViewportSize?.height ?? 0)),
   };
+  const neonSettingsStyle = useMemo<CSSProperties>(() => {
+    if (areNeonSettingsDefault(neonSettings)) {
+      return {};
+    }
+
+    const style: CSSProperties & Record<string, string> = {};
+    const setRgbProperty = (name: string, value: string, defaultValue: string) => {
+      if (value.toLowerCase() !== defaultValue) {
+        style[name] = hexToRgbTriplet(value);
+      }
+    };
+
+    setRgbProperty("--neon-edge-rgb", neonSettings.edgeColor, defaultNeonSettings.edgeColor);
+    setRgbProperty(
+      "--neon-selection-edge-flow-rgb",
+      neonSettings.selectionFlowColor,
+      defaultNeonSettings.selectionFlowColor,
+    );
+    setRgbProperty(
+      "--neon-incomplete-orbit-rgb",
+      neonSettings.incompleteOrbitColor,
+      defaultNeonSettings.incompleteOrbitColor,
+    );
+    setRgbProperty(
+      "--neon-completed-orbit-rgb",
+      neonSettings.completedOrbitColor,
+      defaultNeonSettings.completedOrbitColor,
+    );
+    setRgbProperty(
+      "--neon-completed-orbit-spark-rgb",
+      neonSettings.completedOrbitColor,
+      defaultNeonSettings.completedOrbitColor,
+    );
+
+    return style;
+  }, [neonSettings]);
   const contentBounds = useMemo(() => {
     const left = Math.min(...layout.nodes.map((node) => node.x));
     const top = Math.min(...layout.nodes.map((node) => node.y));
@@ -1322,6 +1422,15 @@ export function App() {
   useEffect(() => {
     window.localStorage.setItem(themeStorageKey, themeMode);
   }, [themeMode]);
+
+  useEffect(() => {
+    if (areNeonSettingsDefault(neonSettings)) {
+      window.localStorage.removeItem(neonSettingsStorageKey);
+      return;
+    }
+
+    window.localStorage.setItem(neonSettingsStorageKey, JSON.stringify(neonSettings));
+  }, [neonSettings]);
 
   useEffect(() => {
     const canvasFrame = canvasFrameRef.current;
@@ -2109,10 +2218,18 @@ export function App() {
     setSelectedId(childId);
   };
 
+  const updateNeonSetting = (key: keyof NeonSettings, value: string) => {
+    if (!isHexColor(value)) {
+      return;
+    }
+    setNeonSettings((currentSettings) => ({ ...currentSettings, [key]: value.toLowerCase() }));
+  };
+
   return (
     <main
       className={`app-shell theme-${themeMode}`}
       data-theme={themeMode}
+      style={neonSettingsStyle}
       onClick={() => {
         closeAllMenus();
       }}
@@ -2909,6 +3026,71 @@ export function App() {
                     <span>先頭を開く</span>
                   </button>
                 </div>
+              </div>
+            )}
+          </section>
+
+          <section
+            className={`panel-section neon-settings-section ${isNeonSettingsCollapsed ? "collapsed" : ""}`}
+            data-testid="neon-settings-panel"
+          >
+            <button
+              type="button"
+              className="pane-title compact panel-toggle"
+              data-testid="toggle-neon-settings-panel"
+              onClick={() => setIsNeonSettingsCollapsed((collapsed) => !collapsed)}
+              aria-expanded={!isNeonSettingsCollapsed}
+            >
+              <span>ネオン設定</span>
+              {isNeonSettingsCollapsed ? <Maximize2 size={13} /> : <Minimize2 size={13} />}
+            </button>
+            {!isNeonSettingsCollapsed && (
+              <div className="neon-settings-grid panel-body">
+                <label>
+                  <span>ノード間ライン</span>
+                  <input
+                    type="color"
+                    data-testid="neon-edge-color"
+                    value={neonSettings.edgeColor}
+                    onChange={(event) => updateNeonSetting("edgeColor", event.target.value)}
+                  />
+                </label>
+                <label>
+                  <span>選択線フロー</span>
+                  <input
+                    type="color"
+                    data-testid="neon-selection-flow-color"
+                    value={neonSettings.selectionFlowColor}
+                    onChange={(event) => updateNeonSetting("selectionFlowColor", event.target.value)}
+                  />
+                </label>
+                <label>
+                  <span>未完了巡回線</span>
+                  <input
+                    type="color"
+                    data-testid="neon-incomplete-orbit-color"
+                    value={neonSettings.incompleteOrbitColor}
+                    onChange={(event) => updateNeonSetting("incompleteOrbitColor", event.target.value)}
+                  />
+                </label>
+                <label>
+                  <span>完了巡回線</span>
+                  <input
+                    type="color"
+                    data-testid="neon-completed-orbit-color"
+                    value={neonSettings.completedOrbitColor}
+                    onChange={(event) => updateNeonSetting("completedOrbitColor", event.target.value)}
+                  />
+                </label>
+                <button
+                  type="button"
+                  data-testid="reset-neon-settings"
+                  className="neon-settings-reset"
+                  onClick={() => setNeonSettings(defaultNeonSettings)}
+                >
+                  <RefreshCcw size={14} />
+                  <span>リセット</span>
+                </button>
               </div>
             )}
           </section>

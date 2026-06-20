@@ -913,6 +913,17 @@ button {
   background: #f8f9fb;
 }
 
+.neon-settings-section {
+  flex: 0 0 auto;
+}
+
+.neon-settings-grid {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  background: #f8f9fb;
+}
+
 .property-grid label {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
@@ -921,14 +932,24 @@ button {
   font-size: 12px;
 }
 
-.property-grid label span {
+.neon-settings-grid label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38px;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+
+.property-grid label span,
+.neon-settings-grid label span {
   padding-top: 4px;
   color: #4d5966;
 }
 
 .property-grid input,
 .property-grid select,
-.property-grid textarea {
+.property-grid textarea,
+.neon-settings-grid input {
   width: 100%;
   border: 1px solid #aeb8c3;
   background: #ffffff;
@@ -972,6 +993,13 @@ button {
   line-height: 1.35;
 }
 
+.neon-settings-grid input[type="color"] {
+  width: 38px;
+  height: 24px;
+  padding: 2px;
+  cursor: pointer;
+}
+
 .property-grid input:disabled,
 .property-grid select:disabled,
 .property-grid textarea:disabled {
@@ -987,7 +1015,8 @@ button {
   gap: 6px;
 }
 
-.property-actions button {
+.property-actions button,
+.neon-settings-reset {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -999,7 +1028,8 @@ button {
   font-size: 12px;
 }
 
-.property-actions button:hover:not(:disabled) {
+.property-actions button:hover:not(:disabled),
+.neon-settings-reset:hover {
   border-color: #8fa3ba;
   background: #dceeff;
 }
@@ -1722,6 +1752,7 @@ th {
 .app-shell.theme-neon .modal-header span,
 .app-shell.theme-neon .archive-note,
 .app-shell.theme-neon .property-grid label span,
+.app-shell.theme-neon .neon-settings-grid label span,
 .app-shell.theme-neon .tree-grid small {
   color: var(--neon-muted);
 }
@@ -1734,7 +1765,8 @@ th {
 .app-shell.theme-neon .modal-header button,
 .app-shell.theme-neon .root-manager-actions button,
 .app-shell.theme-neon .row-actions button,
-.app-shell.theme-neon .property-actions button {
+.app-shell.theme-neon .property-actions button,
+.app-shell.theme-neon .neon-settings-reset {
   color: var(--neon-text);
 }
 
@@ -1747,7 +1779,8 @@ th {
 .app-shell.theme-neon .modal-header button:hover,
 .app-shell.theme-neon .root-manager-actions button:hover,
 .app-shell.theme-neon .row-actions button:hover:not(:disabled),
-.app-shell.theme-neon .property-actions button:hover:not(:disabled) {
+.app-shell.theme-neon .property-actions button:hover:not(:disabled),
+.app-shell.theme-neon .neon-settings-reset:hover {
   border-color: var(--neon-border-strong);
   background: linear-gradient(180deg, rgba(40, 239, 255, 0.16), rgba(255, 79, 216, 0.08));
   box-shadow: 0 0 14px rgba(40, 239, 255, 0.2);
@@ -1804,6 +1837,7 @@ th {
 .app-shell.theme-neon .property-grid input,
 .app-shell.theme-neon .property-grid select,
 .app-shell.theme-neon .property-grid textarea,
+.app-shell.theme-neon .neon-settings-grid input,
 .app-shell.theme-neon .table-task-toggle {
   border-color: var(--neon-border-strong);
   background: rgba(3, 7, 14, 0.92);
@@ -1846,6 +1880,7 @@ th {
 
 .app-shell.theme-neon .panel-section.property-section,
 .app-shell.theme-neon .property-grid,
+.app-shell.theme-neon .neon-settings-grid,
 .app-shell.theme-neon .root-manager-actions,
 .app-shell.theme-neon .context-menu {
   background: var(--neon-panel-alt);
@@ -1932,6 +1967,7 @@ th {
 .app-shell.theme-neon .property-grid input:focus,
 .app-shell.theme-neon .property-grid select:focus,
 .app-shell.theme-neon .property-grid textarea:focus,
+.app-shell.theme-neon .neon-settings-grid input:focus,
 .app-shell.theme-neon .notes-panel textarea:focus {
   border-color: var(--neon-cyan);
   outline-color: var(--neon-cyan);
@@ -1949,7 +1985,8 @@ th {
 
 .app-shell.theme-neon .property-actions button,
 .app-shell.theme-neon .root-manager-actions button,
-.app-shell.theme-neon .row-actions button {
+.app-shell.theme-neon .row-actions button,
+.app-shell.theme-neon .neon-settings-reset {
   border-color: var(--neon-border-strong);
   background: var(--neon-control-alt);
 }
@@ -2000,13 +2037,13 @@ th {
 
 .app-shell.theme-neon .edges path,
 .app-shell.theme-neon .mind-map.radial .edges path {
-  stroke: rgba(40, 239, 255, 0.78);
+  stroke: rgb(var(--neon-edge-rgb, 40 239 255) / 0.78);
   filter: drop-shadow(0 0 4px rgba(40, 239, 255, 0.66));
   stroke-linecap: round;
 }
 
 .app-shell.theme-neon .mind-map.tree .edges path {
-  stroke: rgba(40, 239, 255, 0.72);
+  stroke: rgb(var(--neon-edge-rgb, 40 239 255) / 0.72);
   filter: drop-shadow(0 0 3px rgba(40, 239, 255, 0.48));
   opacity: 0.86;
 }
@@ -2034,7 +2071,7 @@ th {
 }
 
 .app-shell.theme-neon .neon-selection-edge-flow {
-  stroke: rgba(230, 255, 255, 0.96);
+  stroke: rgb(var(--neon-selection-edge-flow-rgb, 230 255 255) / 0.96);
   stroke-width: 2.2;
   stroke-dasharray: 18 82;
   stroke-dashoffset: 0;
@@ -2276,7 +2313,7 @@ th {
 }
 
 .app-shell.theme-neon .neon-selection-runner {
-  stroke: var(--selection-runner-color, rgba(255, 24, 82, 0.96));
+  stroke: var(--selection-runner-color, rgb(var(--neon-incomplete-orbit-rgb, 255 24 82) / 0.96));
   stroke-width: 1.45;
   stroke-dasharray: var(--selection-runner-dash, 13 87);
   stroke-dashoffset: 0;
@@ -2289,7 +2326,7 @@ th {
 }
 
 .app-shell.theme-neon .neon-selection-sparks {
-  stroke: var(--selection-spark-color, rgba(255, 24, 82, 0.86));
+  stroke: var(--selection-spark-color, rgb(var(--neon-incomplete-orbit-rgb, 255 24 82) / 0.86));
   stroke-width: 1.05;
   stroke-dasharray: var(--selection-spark-dash, 0.7 15 1.2 27 0.5 55.6);
   stroke-dashoffset: -9;
@@ -2303,13 +2340,13 @@ th {
 }
 
 .app-shell.theme-neon [data-orbit-runner="1"] {
-  --selection-runner-color: rgba(255, 24, 82, 0.96);
+  --selection-runner-color: rgb(var(--neon-incomplete-orbit-rgb, 255 24 82) / 0.96);
   --selection-runner-dash: 15 85;
   --selection-runner-filter: drop-shadow(0 0 4px rgba(255, 42, 118, 0.92)) drop-shadow(0 0 9px rgba(255, 0, 54, 0.58))
     drop-shadow(0 0 15px rgba(255, 0, 54, 0.32));
   --selection-runner-glow-duration: 2.73s;
   --selection-runner-glow-delay: -0.41s;
-  --selection-spark-color: rgba(255, 24, 82, 0.82);
+  --selection-spark-color: rgb(var(--neon-incomplete-orbit-rgb, 255 24 82) / 0.82);
   --selection-spark-dash: 0.8 12 1.1 25 0.7 60.4;
   --selection-spark-filter: drop-shadow(0 0 3px rgba(255, 42, 118, 0.68)) drop-shadow(0 0 5px rgba(255, 0, 54, 0.52))
     drop-shadow(0 0 10px rgba(255, 0, 54, 0.28));
@@ -2318,13 +2355,13 @@ th {
 }
 
 .app-shell.theme-neon [data-orbit-runner="2"] {
-  --selection-runner-color: rgba(255, 24, 82, 0.96);
+  --selection-runner-color: rgb(var(--neon-incomplete-orbit-rgb, 255 24 82) / 0.96);
   --selection-runner-dash: 10 90;
   --selection-runner-filter: drop-shadow(0 0 4px rgba(255, 42, 118, 0.92)) drop-shadow(0 0 9px rgba(255, 0, 54, 0.58))
     drop-shadow(0 0 15px rgba(255, 0, 54, 0.32));
   --selection-runner-glow-duration: 3.31s;
   --selection-runner-glow-delay: -1.17s;
-  --selection-spark-color: rgba(255, 24, 82, 0.82);
+  --selection-spark-color: rgb(var(--neon-incomplete-orbit-rgb, 255 24 82) / 0.82);
   --selection-spark-dash: 0.6 10 1.5 31 0.6 56.3;
   --selection-spark-filter: drop-shadow(0 0 3px rgba(255, 42, 118, 0.68)) drop-shadow(0 0 5px rgba(255, 0, 54, 0.52))
     drop-shadow(0 0 10px rgba(255, 0, 54, 0.28));
@@ -2333,13 +2370,13 @@ th {
 }
 
 .app-shell.theme-neon [data-orbit-runner="3"] {
-  --selection-runner-color: rgba(255, 24, 82, 0.96);
+  --selection-runner-color: rgb(var(--neon-incomplete-orbit-rgb, 255 24 82) / 0.96);
   --selection-runner-dash: 7 93;
   --selection-runner-filter: drop-shadow(0 0 4px rgba(255, 42, 118, 0.92)) drop-shadow(0 0 9px rgba(255, 0, 54, 0.58))
     drop-shadow(0 0 15px rgba(255, 0, 54, 0.32));
   --selection-runner-glow-duration: 2.19s;
   --selection-runner-glow-delay: -1.54s;
-  --selection-spark-color: rgba(255, 24, 82, 0.82);
+  --selection-spark-color: rgb(var(--neon-incomplete-orbit-rgb, 255 24 82) / 0.82);
   --selection-spark-dash: 0.5 17 1 22 0.8 58.7;
   --selection-spark-filter: drop-shadow(0 0 3px rgba(255, 42, 118, 0.68)) drop-shadow(0 0 5px rgba(255, 0, 54, 0.52))
     drop-shadow(0 0 10px rgba(255, 0, 54, 0.28));
@@ -2377,12 +2414,12 @@ th {
 }
 
 .app-shell.theme-neon .map-node.completed.selection-path .neon-selection-runner {
-  stroke: rgba(230, 255, 255, 0.94);
+  stroke: rgb(var(--neon-completed-orbit-rgb, 230 255 255) / 0.94);
   filter: drop-shadow(0 0 4px rgba(40, 239, 255, 0.86)) drop-shadow(0 0 7px rgba(255, 79, 216, 0.38));
 }
 
 .app-shell.theme-neon .map-node.completed.selection-path .neon-selection-sparks {
-  stroke: rgba(255, 245, 190, 0.82);
+  stroke: rgb(var(--neon-completed-orbit-spark-rgb, 255 245 190) / 0.82);
   filter: drop-shadow(0 0 3px rgba(255, 211, 90, 0.54)) drop-shadow(0 0 4px rgba(40, 239, 255, 0.42));
 }
 
