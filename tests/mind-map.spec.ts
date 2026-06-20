@@ -272,6 +272,27 @@ test("ネオンモードではノードクリック地点を波源にした空�
   await expect(page.getByTestId("neon-wave")).toHaveCount(0, { timeout: 1600 });
 });
 
+test("ネオンモードでは親ノード完了時に配下エッジへ伝播パルスが走る", async ({ page }) => {
+  await page.getByTestId("toggle-theme").click();
+  await page.getByTestId("toggle-theme").click();
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "neon");
+
+  await page.locator('[data-node-id="research"] [data-testid="node-task-toggle"]').click();
+
+  await expect(page.getByTestId("neon-completion-pulse-layer")).toBeVisible();
+  await expect(page.locator(".neon-completion-pulse-layer")).toHaveCSS("pointer-events", "none");
+  await expect(page.getByTestId("neon-completion-pulse")).toHaveCount(2);
+  await expect(page.locator('[data-testid="neon-completion-pulse"][data-edge-id="research-persona"]')).toHaveCount(1);
+  await expect(page.locator('[data-testid="neon-completion-pulse"][data-edge-id="research-scene"]')).toHaveCount(1);
+  await expect(page.locator(".neon-completion-pulse-core")).toHaveCount(2);
+  await expect(page.locator(".neon-completion-pulse-trail")).toHaveCount(2);
+  await expect(page.locator('[data-node-id="research"] [data-testid="node-task-toggle"]')).toHaveAttribute("data-completed", "true");
+  await expect(page.locator('[data-node-id="persona"] [data-testid="node-task-toggle"]')).toHaveAttribute("data-completed", "true");
+  await expect(page.locator('[data-node-id="scene"] [data-testid="node-task-toggle"]')).toHaveAttribute("data-completed", "true");
+  await expect(page.getByTestId("status-bar")).toContainText("Done: 3");
+  await expect(page.getByTestId("neon-completion-pulse")).toHaveCount(0, { timeout: 1800 });
+});
+
 test("ツリー表示では長いノードテキストが右側バッジと重ならない", async ({ page }) => {
   const attachmentNode = page.locator('[data-node-id="attachment-samples"]');
   await attachmentNode.click();

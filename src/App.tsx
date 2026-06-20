@@ -136,6 +136,13 @@ type NeonWave = {
   kind: "add" | "remove" | "toggle" | "complete" | "click";
 };
 
+type NeonCompletionPulse = {
+  id: number;
+  edgeKey: string;
+  path: string;
+  depth: number;
+};
+
 type MindMapTab = {
   id: string;
   title: string;
@@ -301,6 +308,18 @@ function findNode(root: MindNode, nodeId: string): MindNode | undefined {
 
 function collectDescendantIds(root: MindNode): string[] {
   return (root.children ?? []).flatMap((child) => [child.id, ...collectDescendantIds(child)]);
+}
+
+function collectDescendantDepths(root: MindNode) {
+  const depths = new Map<string, number>();
+
+  const visit = (node: MindNode, depth: number) => {
+    depths.set(node.id, depth);
+    node.children?.forEach((child) => visit(child, depth + 1));
+  };
+
+  visit(root, 0);
+  return depths;
 }
 
 function defaultAppState(): PersistedAppState {
@@ -845,6 +864,7 @@ export function App() {
   );
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => loadPersistedTheme());
   const [neonWaves, setNeonWaves] = useState<NeonWave[]>([]);
+  const [neonCompletionPulses, setNeonCompletionPulses] = useState<NeonCompletionPulse[]>([]);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const viewportLayerRef = useRef<SVGGElement | null>(null);
   const stateRevisionRef = useRef(0);
@@ -854,6 +874,8 @@ export function App() {
   const nextNeonWaveIdRef = useRef(1);
   const pendingNeonWaveRef = useRef<{ nodeId: string; kind: NeonWave["kind"] } | null>(null);
   const neonWaveTimeoutsRef = useRef<number[]>([]);
+  const nextNeonCompletionPulseIdRef = useRef(1);
+  const neonCompletionPulseTimeoutsRef = useRef<number[]>([]);
   const persistedNodeIds = useMemo(
     () => [...maps, ...archivedMaps].flatMap((mindMap) => collectNodeIds(mindMap.root)),
     [maps, archivedMaps],
@@ -986,6 +1008,42 @@ export function App() {
   };
   const emitNeonWave = (nodeId: string, kind: NeonWave["kind"]) => {
     emitNeonWaveAtNode(findPositionedNode(nodeId), kind);
+  };
+  const emitNeonCompletionPropagation = (nodeId: string, completed: boolean) => {
+    if (themeMode !== "neon" || !completed) {
+      return;
+    }
+
+    const sourceNode = findNode(map, nodeId);
+    if (!sourceNode?.children?.length) {
+      return;
+    }
+
+    const subtreeDepths = collectDescendantDepths(sourceNode);
+    const visiblePulses = layout.edges
+      .filter((edge) => subtreeDepths.has(edge.from.id) && subtreeDepths.has(edge.to.id))
+      .map((edge) => ({
+        id: nextNeonCompletionPulseIdRef.current++,
+        edgeKey: `${edge.from.id}-${edge.to.id}`,
+        path: connectorPath(edge, layoutMode),
+        depth: subtreeDepths.get(edge.to.id) ?? 1,
+      }));
+
+    if (visiblePulses.length === 0) {
+      return;
+    }
+
+    setNeonCompletionPulses((currentPulses) => [...currentPulses, ...visiblePulses]);
+    const maxDepth = Math.max(...visiblePulses.map((pulse) => pulse.depth));
+    const timeoutId = window.setTimeout(
+      () => {
+        const pulseIds = new Set(visiblePulses.map((pulse) => pulse.id));
+        setNeonCompletionPulses((currentPulses) => currentPulses.filter((pulse) => !pulseIds.has(pulse.id)));
+        neonCompletionPulseTimeoutsRef.current = neonCompletionPulseTimeoutsRef.current.filter((id) => id !== timeoutId);
+      },
+      980 + maxDepth * 130,
+    );
+    neonCompletionPulseTimeoutsRef.current.push(timeoutId);
   };
   const selectedSourceNode = selectedId ? findNode(map, selectedId) : undefined;
   const selectedNode = selectedId ? allNodes.find((node) => node.id === selectedId) : undefined;
@@ -1160,6 +1218,8 @@ export function App() {
     () => () => {
       neonWaveTimeoutsRef.current.forEach((timeoutId) => window.clearTimeout(timeoutId));
       neonWaveTimeoutsRef.current = [];
+      neonCompletionPulseTimeoutsRef.current.forEach((timeoutId) => window.clearTimeout(timeoutId));
+      neonCompletionPulseTimeoutsRef.current = [];
     },
     [],
   );
@@ -1815,6 +1875,7 @@ export function App() {
 
   const updateNodeCompleted = (nodeId: string, completed: boolean) => {
     emitNeonWave(nodeId, "complete");
+    emitNeonCompletionPropagation(nodeId, completed);
     updateActiveMap((currentMap) =>
       updateNode(currentMap, nodeId, (node) => applyTaskStatusToSubtree(node, completed)),
     );
@@ -2213,6 +2274,24 @@ export function App() {
                       <path key={`${edge.from.id}-${edge.to.id}`} d={connectorPath(edge, layoutMode)} />
                     ))}
                   </g>
+
+                  {themeMode === "neon" && neonCompletionPulses.length > 0 && (
+                    <g className="neon-completion-pulse-layer" data-testid="neon-completion-pulse-layer" aria-hidden="true">
+                      {neonCompletionPulses.map((pulse) => (
+                        <g
+                          key={pulse.id}
+                          className="neon-completion-pulse"
+                          data-testid="neon-completion-pulse"
+                          data-edge-id={pulse.edgeKey}
+                          data-depth={pulse.depth}
+                          style={{ "--pulse-delay": `${(pulse.depth - 1) * 130}ms` } as CSSProperties}
+                        >
+                          <path className="neon-completion-pulse-trail" d={pulse.path} pathLength={100} />
+                          <path className="neon-completion-pulse-core" d={pulse.path} pathLength={100} />
+                        </g>
+                      ))}
+                    </g>
+                  )}
 
                   {themeMode === "neon" && neonWaves.length > 0 && (
                     <g className="neon-wave-layer" data-testid="neon-wave-layer" aria-hidden="true">
