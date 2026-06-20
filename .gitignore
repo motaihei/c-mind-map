@@ -1,0 +1,16 @@
+node_modules/
+dist/
+dist-electron/
+out/
+*.log
+test-results/
+playwright-report/
+.playwright/
+.playwright-cli/
+database/*.sqlite
+database/*.sqlite-*
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example

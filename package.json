@@ -1,0 +1,36 @@
+{
+  "name": "c-mind-map",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "vite": "vite --host 127.0.0.1",
+    "state-server": "node --no-warnings server/state-server.cjs",
+    "dev": "concurrently -k \"npm:state-server\" \"npm:vite\"",
+    "dev:e2e": "concurrently -k \"npm:state-server\" \"vite --host 127.0.0.1 --port 5173\"",
+    "build": "tsc && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed",
+    "electron": "electron .",
+    "electron:dev": "concurrently -k \"npm:state-server\" \"npm:vite\" \"wait-on tcp:127.0.0.1:5173 tcp:127.0.0.1:5174 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\""
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.61.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^5.0.0",
+    "concurrently": "^9.1.0",
+    "cross-env": "^7.0.3",
+    "electron": "^42.4.1",
+    "typescript": "^5.6.0",
+    "vite": "^6.0.0",
+    "wait-on": "^8.0.1"
+  },
+  "main": "electron/main.cjs"
+}
