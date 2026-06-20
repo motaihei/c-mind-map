@@ -119,10 +119,28 @@ type DetailPanelCollapsedState = Record<DetailPanelId, boolean>;
 
 type NeonSettings = {
   edgeColor: string;
+  edgeBrightness: number;
+  edgeOpacity: number;
   selectionFlowColor: string;
+  selectionFlowBrightness: number;
+  selectionFlowOpacity: number;
   incompleteOrbitColor: string;
+  incompleteOrbitBrightness: number;
+  incompleteOrbitOpacity: number;
+  incompleteOrbitSpeed: number;
   completedOrbitColor: string;
+  completedOrbitBrightness: number;
+  completedOrbitOpacity: number;
+  completedOrbitSpeed: number;
 };
+
+type NeonColorSettingKey =
+  | "edgeColor"
+  | "selectionFlowColor"
+  | "incompleteOrbitColor"
+  | "completedOrbitColor";
+
+type NeonNumberSettingKey = Exclude<keyof NeonSettings, NeonColorSettingKey>;
 
 type ContextMenuState = {
   nodeId: string;
@@ -279,9 +297,19 @@ const neonSettingsStorageKey = "c-mind-map:neon-settings:v1";
 const stateServerUrl = "http://127.0.0.1:5174";
 const defaultNeonSettings: NeonSettings = {
   edgeColor: "#28efff",
+  edgeBrightness: 1,
+  edgeOpacity: 1,
   selectionFlowColor: "#e6ffff",
+  selectionFlowBrightness: 1,
+  selectionFlowOpacity: 1,
   incompleteOrbitColor: "#ff1852",
+  incompleteOrbitBrightness: 1,
+  incompleteOrbitOpacity: 1,
+  incompleteOrbitSpeed: 1,
   completedOrbitColor: "#e6ffff",
+  completedOrbitBrightness: 1,
+  completedOrbitOpacity: 1,
+  completedOrbitSpeed: 1,
 };
 const defaultDetailPanelCollapsed: DetailPanelCollapsedState = {
   property: false,
@@ -556,6 +584,11 @@ function isHexColor(value: unknown): value is string {
   return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value);
 }
 
+function normalizeRangeValue(value: unknown, fallback: number, min: number, max: number) {
+  const numericValue = typeof value === "string" ? Number(value) : value;
+  return isFiniteNumber(numericValue) ? Math.min(max, Math.max(min, numericValue)) : fallback;
+}
+
 function normalizeNeonSettings(value: unknown): NeonSettings {
   if (!value || typeof value !== "object") {
     return defaultNeonSettings;
@@ -564,15 +597,40 @@ function normalizeNeonSettings(value: unknown): NeonSettings {
   const candidate = value as Partial<NeonSettings>;
   return {
     edgeColor: isHexColor(candidate.edgeColor) ? candidate.edgeColor : defaultNeonSettings.edgeColor,
+    edgeBrightness: normalizeRangeValue(candidate.edgeBrightness, defaultNeonSettings.edgeBrightness, 0.5, 1.5),
+    edgeOpacity: normalizeRangeValue(candidate.edgeOpacity, defaultNeonSettings.edgeOpacity, 0.35, 1),
     selectionFlowColor: isHexColor(candidate.selectionFlowColor)
       ? candidate.selectionFlowColor
       : defaultNeonSettings.selectionFlowColor,
+    selectionFlowBrightness: normalizeRangeValue(
+      candidate.selectionFlowBrightness,
+      defaultNeonSettings.selectionFlowBrightness,
+      0.5,
+      1.5,
+    ),
+    selectionFlowOpacity: normalizeRangeValue(candidate.selectionFlowOpacity, defaultNeonSettings.selectionFlowOpacity, 0.35, 1),
     incompleteOrbitColor: isHexColor(candidate.incompleteOrbitColor)
       ? candidate.incompleteOrbitColor
       : defaultNeonSettings.incompleteOrbitColor,
+    incompleteOrbitBrightness: normalizeRangeValue(
+      candidate.incompleteOrbitBrightness,
+      defaultNeonSettings.incompleteOrbitBrightness,
+      0.5,
+      1.5,
+    ),
+    incompleteOrbitOpacity: normalizeRangeValue(candidate.incompleteOrbitOpacity, defaultNeonSettings.incompleteOrbitOpacity, 0.35, 1),
+    incompleteOrbitSpeed: normalizeRangeValue(candidate.incompleteOrbitSpeed, defaultNeonSettings.incompleteOrbitSpeed, 0.5, 2),
     completedOrbitColor: isHexColor(candidate.completedOrbitColor)
       ? candidate.completedOrbitColor
       : defaultNeonSettings.completedOrbitColor,
+    completedOrbitBrightness: normalizeRangeValue(
+      candidate.completedOrbitBrightness,
+      defaultNeonSettings.completedOrbitBrightness,
+      0.5,
+      1.5,
+    ),
+    completedOrbitOpacity: normalizeRangeValue(candidate.completedOrbitOpacity, defaultNeonSettings.completedOrbitOpacity, 0.35, 1),
+    completedOrbitSpeed: normalizeRangeValue(candidate.completedOrbitSpeed, defaultNeonSettings.completedOrbitSpeed, 0.5, 2),
   };
 }
 
@@ -590,9 +648,12 @@ function loadPersistedNeonSettings(): NeonSettings {
 }
 
 function areNeonSettingsDefault(settings: NeonSettings) {
-  return Object.entries(defaultNeonSettings).every(
-    ([key, value]) => settings[key as keyof NeonSettings].toLowerCase() === value,
-  );
+  return Object.entries(defaultNeonSettings).every(([key, value]) => {
+    const settingValue = settings[key as keyof NeonSettings];
+    return typeof value === "string" && typeof settingValue === "string"
+      ? settingValue.toLowerCase() === value
+      : settingValue === value;
+  });
 }
 
 function hexToRgbTriplet(hexColor: string) {
@@ -1111,17 +1172,44 @@ export function App() {
         style[name] = hexToRgbTriplet(value);
       }
     };
+    const setNumberProperty = (name: string, value: number, defaultValue: number) => {
+      if (value !== defaultValue) {
+        style[name] = String(value);
+      }
+    };
 
     setRgbProperty("--neon-edge-rgb", neonSettings.edgeColor, defaultNeonSettings.edgeColor);
+    setNumberProperty("--neon-edge-brightness", neonSettings.edgeBrightness, defaultNeonSettings.edgeBrightness);
+    setNumberProperty("--neon-edge-opacity", neonSettings.edgeOpacity, defaultNeonSettings.edgeOpacity);
     setRgbProperty(
       "--neon-selection-edge-flow-rgb",
       neonSettings.selectionFlowColor,
       defaultNeonSettings.selectionFlowColor,
     );
+    setNumberProperty(
+      "--neon-selection-edge-flow-brightness",
+      neonSettings.selectionFlowBrightness,
+      defaultNeonSettings.selectionFlowBrightness,
+    );
+    setNumberProperty(
+      "--neon-selection-edge-flow-opacity",
+      neonSettings.selectionFlowOpacity,
+      defaultNeonSettings.selectionFlowOpacity,
+    );
     setRgbProperty(
       "--neon-incomplete-orbit-rgb",
       neonSettings.incompleteOrbitColor,
       defaultNeonSettings.incompleteOrbitColor,
+    );
+    setNumberProperty(
+      "--neon-incomplete-orbit-brightness",
+      neonSettings.incompleteOrbitBrightness,
+      defaultNeonSettings.incompleteOrbitBrightness,
+    );
+    setNumberProperty(
+      "--neon-incomplete-orbit-opacity",
+      neonSettings.incompleteOrbitOpacity,
+      defaultNeonSettings.incompleteOrbitOpacity,
     );
     setRgbProperty(
       "--neon-completed-orbit-rgb",
@@ -1132,6 +1220,16 @@ export function App() {
       "--neon-completed-orbit-spark-rgb",
       neonSettings.completedOrbitColor,
       defaultNeonSettings.completedOrbitColor,
+    );
+    setNumberProperty(
+      "--neon-completed-orbit-brightness",
+      neonSettings.completedOrbitBrightness,
+      defaultNeonSettings.completedOrbitBrightness,
+    );
+    setNumberProperty(
+      "--neon-completed-orbit-opacity",
+      neonSettings.completedOrbitOpacity,
+      defaultNeonSettings.completedOrbitOpacity,
     );
 
     return style;
@@ -2218,12 +2316,20 @@ export function App() {
     setSelectedId(childId);
   };
 
-  const updateNeonSetting = (key: keyof NeonSettings, value: string) => {
+  const updateNeonSetting = (key: NeonColorSettingKey, value: string) => {
     if (!isHexColor(value)) {
       return;
     }
     setNeonSettings((currentSettings) => ({ ...currentSettings, [key]: value.toLowerCase() }));
   };
+  const updateNeonNumberSetting = (key: NeonNumberSettingKey, value: string, min: number, max: number) => {
+    setNeonSettings((currentSettings) => ({
+      ...currentSettings,
+      [key]: normalizeRangeValue(value, currentSettings[key], min, max),
+    }));
+  };
+  const formatNeonPercent = (value: number) => `${Math.round(value * 100)}%`;
+  const formatNeonSpeed = (value: number) => `${value.toFixed(1)}x`;
 
   return (
     <main
@@ -2693,8 +2799,9 @@ export function App() {
                         const phaseJitter = pseudoRandomUnit(speedSeed * 59 + runnerIndex * 37 + 211);
                         const runnerSpeedBase = node.completed ? 5.2 : 2.28;
                         const sparkSpeedBase = node.completed ? 4.6 : 1.92;
-                        const runnerDuration = runnerSpeedBase + runnerIndex * 0.41 + speedSeed * 0.012 + runnerJitter * 0.34;
-                        const sparkDuration = sparkSpeedBase + runnerIndex * 0.35 + speedSeed * 0.009 + sparkJitter * 0.28;
+                        const orbitSpeed = node.completed ? neonSettings.completedOrbitSpeed : neonSettings.incompleteOrbitSpeed;
+                        const runnerDuration = (runnerSpeedBase + runnerIndex * 0.41 + speedSeed * 0.012 + runnerJitter * 0.34) / orbitSpeed;
+                        const sparkDuration = (sparkSpeedBase + runnerIndex * 0.35 + speedSeed * 0.009 + sparkJitter * 0.28) / orbitSpeed;
                         return {
                           id: runnerIndex + 1,
                           speedJitter: runnerJitter.toFixed(3),
@@ -3138,42 +3245,174 @@ export function App() {
             </button>
             {!isNeonSettingsCollapsed && (
               <div className="neon-settings-grid panel-body">
-                <label>
-                  <span>ノード間ライン</span>
-                  <input
-                    type="color"
-                    data-testid="neon-edge-color"
-                    value={neonSettings.edgeColor}
-                    onChange={(event) => updateNeonSetting("edgeColor", event.target.value)}
-                  />
-                </label>
-                <label>
-                  <span>選択線フロー</span>
-                  <input
-                    type="color"
-                    data-testid="neon-selection-flow-color"
-                    value={neonSettings.selectionFlowColor}
-                    onChange={(event) => updateNeonSetting("selectionFlowColor", event.target.value)}
-                  />
-                </label>
-                <label>
-                  <span>未完了巡回線</span>
-                  <input
-                    type="color"
-                    data-testid="neon-incomplete-orbit-color"
-                    value={neonSettings.incompleteOrbitColor}
-                    onChange={(event) => updateNeonSetting("incompleteOrbitColor", event.target.value)}
-                  />
-                </label>
-                <label>
-                  <span>完了巡回線</span>
-                  <input
-                    type="color"
-                    data-testid="neon-completed-orbit-color"
-                    value={neonSettings.completedOrbitColor}
-                    onChange={(event) => updateNeonSetting("completedOrbitColor", event.target.value)}
-                  />
-                </label>
+                <div className="neon-setting-group">
+                  <span className="neon-setting-title">ノード間ライン</span>
+                  <label>
+                    <span>色</span>
+                    <input
+                      type="color"
+                      data-testid="neon-edge-color"
+                      value={neonSettings.edgeColor}
+                      onChange={(event) => updateNeonSetting("edgeColor", event.target.value)}
+                    />
+                  </label>
+                  <label>
+                    <span>明 {formatNeonPercent(neonSettings.edgeBrightness)}</span>
+                    <input
+                      type="range"
+                      min="0.5"
+                      max="1.5"
+                      step="0.05"
+                      data-testid="neon-edge-brightness"
+                      value={neonSettings.edgeBrightness}
+                      onChange={(event) => updateNeonNumberSetting("edgeBrightness", event.target.value, 0.5, 1.5)}
+                    />
+                  </label>
+                  <label>
+                    <span>透 {formatNeonPercent(neonSettings.edgeOpacity)}</span>
+                    <input
+                      type="range"
+                      min="0.35"
+                      max="1"
+                      step="0.05"
+                      data-testid="neon-edge-opacity"
+                      value={neonSettings.edgeOpacity}
+                      onChange={(event) => updateNeonNumberSetting("edgeOpacity", event.target.value, 0.35, 1)}
+                    />
+                  </label>
+                </div>
+                <div className="neon-setting-group">
+                  <span className="neon-setting-title">選択線フロー</span>
+                  <label>
+                    <span>色</span>
+                    <input
+                      type="color"
+                      data-testid="neon-selection-flow-color"
+                      value={neonSettings.selectionFlowColor}
+                      onChange={(event) => updateNeonSetting("selectionFlowColor", event.target.value)}
+                    />
+                  </label>
+                  <label>
+                    <span>明 {formatNeonPercent(neonSettings.selectionFlowBrightness)}</span>
+                    <input
+                      type="range"
+                      min="0.5"
+                      max="1.5"
+                      step="0.05"
+                      data-testid="neon-selection-flow-brightness"
+                      value={neonSettings.selectionFlowBrightness}
+                      onChange={(event) => updateNeonNumberSetting("selectionFlowBrightness", event.target.value, 0.5, 1.5)}
+                    />
+                  </label>
+                  <label>
+                    <span>透 {formatNeonPercent(neonSettings.selectionFlowOpacity)}</span>
+                    <input
+                      type="range"
+                      min="0.35"
+                      max="1"
+                      step="0.05"
+                      data-testid="neon-selection-flow-opacity"
+                      value={neonSettings.selectionFlowOpacity}
+                      onChange={(event) => updateNeonNumberSetting("selectionFlowOpacity", event.target.value, 0.35, 1)}
+                    />
+                  </label>
+                </div>
+                <div className="neon-setting-group">
+                  <span className="neon-setting-title">未完了巡回線</span>
+                  <label>
+                    <span>色</span>
+                    <input
+                      type="color"
+                      data-testid="neon-incomplete-orbit-color"
+                      value={neonSettings.incompleteOrbitColor}
+                      onChange={(event) => updateNeonSetting("incompleteOrbitColor", event.target.value)}
+                    />
+                  </label>
+                  <label>
+                    <span>明 {formatNeonPercent(neonSettings.incompleteOrbitBrightness)}</span>
+                    <input
+                      type="range"
+                      min="0.5"
+                      max="1.5"
+                      step="0.05"
+                      data-testid="neon-incomplete-orbit-brightness"
+                      value={neonSettings.incompleteOrbitBrightness}
+                      onChange={(event) => updateNeonNumberSetting("incompleteOrbitBrightness", event.target.value, 0.5, 1.5)}
+                    />
+                  </label>
+                  <label>
+                    <span>透 {formatNeonPercent(neonSettings.incompleteOrbitOpacity)}</span>
+                    <input
+                      type="range"
+                      min="0.35"
+                      max="1"
+                      step="0.05"
+                      data-testid="neon-incomplete-orbit-opacity"
+                      value={neonSettings.incompleteOrbitOpacity}
+                      onChange={(event) => updateNeonNumberSetting("incompleteOrbitOpacity", event.target.value, 0.35, 1)}
+                    />
+                  </label>
+                  <label>
+                    <span>速 {formatNeonSpeed(neonSettings.incompleteOrbitSpeed)}</span>
+                    <input
+                      type="range"
+                      min="0.5"
+                      max="2"
+                      step="0.1"
+                      data-testid="neon-incomplete-orbit-speed"
+                      value={neonSettings.incompleteOrbitSpeed}
+                      onChange={(event) => updateNeonNumberSetting("incompleteOrbitSpeed", event.target.value, 0.5, 2)}
+                    />
+                  </label>
+                </div>
+                <div className="neon-setting-group">
+                  <span className="neon-setting-title">完了巡回線</span>
+                  <label>
+                    <span>色</span>
+                    <input
+                      type="color"
+                      data-testid="neon-completed-orbit-color"
+                      value={neonSettings.completedOrbitColor}
+                      onChange={(event) => updateNeonSetting("completedOrbitColor", event.target.value)}
+                    />
+                  </label>
+                  <label>
+                    <span>明 {formatNeonPercent(neonSettings.completedOrbitBrightness)}</span>
+                    <input
+                      type="range"
+                      min="0.5"
+                      max="1.5"
+                      step="0.05"
+                      data-testid="neon-completed-orbit-brightness"
+                      value={neonSettings.completedOrbitBrightness}
+                      onChange={(event) => updateNeonNumberSetting("completedOrbitBrightness", event.target.value, 0.5, 1.5)}
+                    />
+                  </label>
+                  <label>
+                    <span>透 {formatNeonPercent(neonSettings.completedOrbitOpacity)}</span>
+                    <input
+                      type="range"
+                      min="0.35"
+                      max="1"
+                      step="0.05"
+                      data-testid="neon-completed-orbit-opacity"
+                      value={neonSettings.completedOrbitOpacity}
+                      onChange={(event) => updateNeonNumberSetting("completedOrbitOpacity", event.target.value, 0.35, 1)}
+                    />
+                  </label>
+                  <label>
+                    <span>速 {formatNeonSpeed(neonSettings.completedOrbitSpeed)}</span>
+                    <input
+                      type="range"
+                      min="0.5"
+                      max="2"
+                      step="0.1"
+                      data-testid="neon-completed-orbit-speed"
+                      value={neonSettings.completedOrbitSpeed}
+                      onChange={(event) => updateNeonNumberSetting("completedOrbitSpeed", event.target.value, 0.5, 2)}
+                    />
+                  </label>
+                </div>
                 <button
                   type="button"
                   data-testid="reset-neon-settings"
